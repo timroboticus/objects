@@ -1,0 +1,497 @@
+# What goes into the pack. `from` is a Poly Haven asset or a folder of Google's scanned objects,
+# `class` what detectors trained on COCO call it, and `keep` picks parts of files with several
+# objects. The weights are estimates, not measurements.
+
+[objects.dining_chair]
+from = "ph/dining_chair_02"
+class = "chair"
+mass_kg = 7.0
+place = "Chair"
+
+[objects.school_chair]
+from = "ph/SchoolChair_01"
+class = "chair"
+mass_kg = 5.0
+place = "Chair"
+
+[objects.armchair]
+from = "ph/ArmChair_01"
+class = "chair"
+mass_kg = 15.0
+place = "Free"
+
+[objects.green_chair]
+from = "ph/GreenChair_01"
+class = "chair"
+mass_kg = 12.0
+place = "Free"
+
+[objects.sofa]
+from = "ph/sofa_02"
+class = "couch"
+mass_kg = 45.0
+place = "Wall"
+
+[objects.sofa_long]
+from = "ph/sofa_03"
+class = "couch"
+mass_kg = 70.0
+place = "Wall"
+
+[objects.plant_tall]
+from = "ph/potted_plant_01"
+class = "potted plant"
+mass_kg = 15.0
+place = "Free"
+
+[objects.plant]
+from = "ph/potted_plant_02"
+class = "potted plant"
+mass_kg = 8.0
+place = "Free"
+
+[objects.plant_small]
+from = "ph/potted_plant_04"
+class = "potted plant"
+mass_kg = 1.2
+place = "Floor"
+
+[objects.tv_old]
+from = "ph/Television_01"
+class = "tv"
+mass_kg = 18.0
+place = "Free"
+
+[objects.tv]
+from = "ph/television_02"
+class = "tv"
+mass_kg = 12.0
+place = "Free"
+
+[objects.laptop]
+from = "ph/classic_laptop"
+class = "laptop"
+mass_kg = 3.0
+place = "Floor"
+
+[objects.suitcase]
+from = "ph/vintage_suitcase"
+class = "suitcase"
+mass_kg = 5.0
+place = "Free"
+keep = [0, 1, 2, 3]
+
+[objects.suitcase_old]
+from = "ph/vintage_suitcase"
+class = "suitcase"
+mass_kg = 5.0
+place = "Free"
+keep = [4, 5, 6, 7]
+
+[objects.football]
+from = "ph/dirty_football"
+class = "sports ball"
+mass_kg = 0.43
+place = "Floor"
+
+[objects.baseball]
+from = "ph/baseball_01"
+class = "sports ball"
+mass_kg = 0.145
+place = "Floor"
+
+[objects.vase]
+from = "ph/ceramic_vase_01"
+class = "vase"
+mass_kg = 1.5
+place = "Floor"
+
+[objects.vase_wide]
+from = "ph/ceramic_vase_02"
+class = "vase"
+mass_kg = 1.8
+place = "Floor"
+
+[objects.vase_brass]
+from = "ph/brass_vase_01"
+class = "vase"
+mass_kg = 2.5
+place = "Floor"
+
+[objects.clock]
+from = "ph/alarm_clock_01"
+class = "clock"
+mass_kg = 0.3
+place = "Floor"
+
+[objects.table]
+from = "ph/dining_table"
+class = "dining table"
+mass_kg = 35.0
+place = "DiningTable"
+
+[objects.coffee_table]
+from = "ph/coffee_table_round_01"
+class = "dining table"
+mass_kg = 20.0
+place = "Free"
+
+[objects.bed]
+from = "ph/vintage_day_bed"
+class = "bed"
+mass_kg = 60.0
+place = "Wall"
+
+[objects.bench]
+from = "ph/painted_wooden_bench"
+class = "bench"
+mass_kg = 15.0
+place = "Wall"
+
+[objects.apple]
+from = "ph/food_apple_01"
+class = "apple"
+mass_kg = 0.18
+place = "Floor"
+
+[objects.bananas]
+from = "ph/bananas"
+class = "banana"
+mass_kg = 0.6
+place = "Floor"
+keep = [0]
+
+[objects.wooden_bowl]
+from = "ph/wooden_bowl_01"
+class = "bowl"
+mass_kg = 0.5
+place = "Floor"
+
+[objects.books]
+from = "ph/book_encyclopedia_set_01"
+class = "book"
+mass_kg = 4.0
+place = "Floor"
+keep = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+
+[objects.crate]
+from = "ph/wooden_crate_01"
+class = "crate"
+mass_kg = 8.0
+place = "Free"
+
+[objects.boots]
+from = "ph/rubber_boots"
+class = "boots"
+mass_kg = 1.8
+place = "Floor"
+keep = [0, 1]
+
+[objects.teapot]
+from = "gso/Threshold_Porcelain_Teapot_White"
+class = "teapot"
+mass_kg = 0.9
+place = "Floor"
+
+[objects.teddy]
+from = "gso/Lovable_Huggable_Cuddly_Boutique_Teddy_Bear_Beige"
+class = "teddy bear"
+mass_kg = 0.4
+place = "Floor"
+stand = true
+
+[objects.backpack]
+from = "gso/Jansport_School_Backpack_Blue_Streak"
+class = "backpack"
+mass_kg = 1.5
+place = "Floor"
+
+[objects.backpack_kids]
+from = "gso/Olive_Kids_Dinosaur_Land_Sidekick_Backpack"
+class = "backpack"
+mass_kg = 1.0
+place = "Floor"
+
+[objects.mug]
+from = "gso/Cole_Hardware_Mug_Classic_Blue"
+class = "cup"
+mass_kg = 0.35
+place = "Floor"
+
+[objects.mug_white]
+from = "gso/Room_Essentials_Mug_White_Yellow"
+class = "cup"
+mass_kg = 0.35
+place = "Floor"
+
+[objects.keyboard]
+from = "gso/Razer_BlackWidow_Stealth_2014_Keyboard_07VFzIVabgh"
+class = "keyboard"
+mass_kg = 1.3
+place = "Floor"
+
+[objects.mouse]
+from = "gso/Razer_Abyssus_Ambidextrous_Gaming_Mouse"
+class = "mouse"
+mass_kg = 0.1
+place = "Floor"
+
+[objects.bowl]
+from = "gso/Cole_Hardware_Bowl_Scirocco_YellowBlue"
+class = "bowl"
+mass_kg = 0.3
+place = "Floor"
+
+[objects.toaster]
+from = "gso/Black_Decker_Stainless_Steel_Toaster_4_Slice"
+class = "toaster"
+mass_kg = 2.5
+place = "Floor"
+
+[objects.scissors]
+from = "gso/Diamond_Visions_Scissors_Red"
+class = "scissors"
+mass_kg = 0.1
+place = "Floor"
+
+[objects.horse]
+from = "gso/Breyer_Horse_Of_The_Year_2015"
+class = "horse"
+mass_kg = 0.5
+place = "Floor"
+
+[objects.elephant]
+from = "gso/Elephant"
+class = "elephant"
+mass_kg = 0.8
+place = "Floor"
+
+[objects.sofa_plain]
+from = "ph/Sofa_01"
+class = "couch"
+mass_kg = 40.0
+place = "Wall"
+
+[objects.sofa_chinese]
+from = "ph/chinese_sofa"
+class = "couch"
+mass_kg = 50.0
+place = "Wall"
+
+[objects.sofa_wood]
+from = "ph/painted_wooden_sofa"
+class = "couch"
+mass_kg = 50.0
+place = "Wall"
+
+[objects.bed_gothic]
+from = "ph/GothicBed_01"
+class = "bed"
+mass_kg = 90.0
+place = "Wall"
+
+[objects.bed_frame]
+from = "ph/old_bed_frame"
+class = "bed"
+mass_kg = 40.0
+place = "Wall"
+
+[objects.clock_mantel]
+from = "ph/mantel_clock_01"
+class = "clock"
+mass_kg = 3.0
+place = "Floor"
+
+[objects.clock_tall]
+from = "ph/vintage_grandfather_clock_01"
+class = "clock"
+mass_kg = 45.0
+place = "Wall"
+
+[objects.bottle_gallon]
+from = "ph/plastic_bottle_gallon"
+class = "bottle"
+mass_kg = 3.9
+place = "Floor"
+
+[objects.bottle_cleaner]
+from = "ph/multi_cleaner_bottle"
+class = "bottle"
+mass_kg = 1.0
+place = "Floor"
+
+[objects.bottle_bleach]
+from = "ph/bleach_bottle"
+class = "bottle"
+mass_kg = 1.1
+place = "Floor"
+
+[objects.microwave]
+from = "ph/vintage_microwave"
+class = "microwave"
+mass_kg = 18.0
+place = "Free"
+
+[objects.duck]
+from = "ph/rubber_duck_toy"
+class = "bird"
+mass_kg = 0.3
+place = "Floor"
+
+[objects.cat]
+from = "ph/concrete_cat_statue"
+class = "cat"
+mass_kg = 9.0
+place = "Free"
+
+[objects.horse_statue]
+from = "ph/horse_statue_01"
+class = "horse"
+mass_kg = 2.0
+place = "Floor"
+
+[objects.football_us]
+from = "ph/american_football"
+class = "sports ball"
+mass_kg = 0.4
+place = "Floor"
+
+[objects.lounge_chair]
+from = "ph/mid_century_lounge_chair"
+class = "chair"
+mass_kg = 20.0
+place = "Free"
+
+[objects.plastic_chair]
+from = "ph/plastic_monobloc_chair_01"
+class = "chair"
+mass_kg = 2.5
+place = "Chair"
+
+[objects.modern_chair]
+from = "ph/modern_arm_chair_01"
+class = "chair"
+mass_kg = 18.0
+place = "Free"
+
+[objects.rocking_chair]
+from = "ph/Rockingchair_01"
+class = "chair"
+mass_kg = 12.0
+place = "Free"
+
+[objects.vase_blue]
+from = "ph/ceramic_vase_03"
+class = "vase"
+mass_kg = 1.2
+place = "Floor"
+
+[objects.vase_antique]
+from = "ph/antique_ceramic_vase_01"
+class = "vase"
+mass_kg = 3.0
+place = "Floor"
+
+[objects.cake]
+from = "ph/carrot_cake"
+class = "cake"
+mass_kg = 1.0
+place = "Floor"
+
+[objects.football_clean]
+from = "ph/football"
+class = "sports ball"
+mass_kg = 0.43
+place = "Floor"
+keep = [1]
+
+[objects.mug_bead]
+from = "gso/Threshold_Porcelain_Coffee_Mug_All_Over_Bead_White"
+class = "cup"
+mass_kg = 0.35
+place = "Floor"
+
+[objects.mug_ace]
+from = "gso/ACE_Coffee_Mug_Kristen_16_oz_cup"
+class = "cup"
+mass_kg = 0.4
+place = "Floor"
+
+[objects.bowl_turquoise]
+from = "gso/Room_Essentials_Bowl_Turquiose"
+class = "bowl"
+mass_kg = 0.4
+place = "Floor"
+
+[objects.bowl_deep]
+from = "gso/Cole_Hardware_Deep_Bowl_Good_Earth_1075"
+class = "bowl"
+mass_kg = 1.0
+place = "Floor"
+
+[objects.bowl_serving]
+from = "gso/Threshold_Porcelain_Serving_Bowl_Coupe_White"
+class = "bowl"
+mass_kg = 0.6
+place = "Floor"
+
+[objects.toaster_two]
+from = "gso/Black_and_Decker_TR3500SD_2Slice_Toaster"
+class = "toaster"
+mass_kg = 1.4
+place = "Floor"
+
+[objects.clock_alarm]
+from = "gso/Crosley_Alarm_Clock_Vintage_Metal"
+class = "clock"
+mass_kg = 0.4
+place = "Floor"
+
+[objects.dog]
+from = "gso/Dog"
+class = "dog"
+mass_kg = 0.4
+place = "Floor"
+
+[objects.bus_sonny]
+from = "gso/Sonny_School_Bus"
+class = "bus"
+mass_kg = 0.6
+place = "Floor"
+
+[objects.hair_dryer]
+from = "gso/Remington_TStudio_Hair_Dryer"
+class = "hair drier"
+mass_kg = 0.6
+place = "Floor"
+
+[objects.keyboard_small]
+from = "gso/Razer_Blackwidow_Tournament_Edition_Keyboard"
+class = "keyboard"
+mass_kg = 1.0
+place = "Floor"
+
+[objects.bagel]
+from = "gso/BAGEL_WITH_CHEESE"
+class = "donut"
+mass_kg = 0.1
+place = "Floor"
+
+[objects.hydrant]
+from = "ph/fire_hydrant"
+class = "fire hydrant"
+mass_kg = 60.0
+place = "Free"
+keep = [0, 1, 2, 3, 4, 5, 6]
+
+[objects.table_wood]
+from = "ph/WoodenTable_01"
+class = "dining table"
+mass_kg = 25.0
+place = "Free"
+
+# Side of the real floor that one picture covers, in meters.
+[floors]
+wood_floor = 1.7
+laminate_floor_02 = 1.7
+herringbone_parquet = 3.4

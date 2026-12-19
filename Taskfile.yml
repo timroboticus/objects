@@ -1,0 +1,32 @@
+version: "3"
+
+tasks:
+  setup:
+    desc: Download dependencies
+    cmds:
+      - cargo fetch
+
+  check:
+    desc: Format check, lint, test
+    cmds:
+      - cargo fmt --all -- --check
+      - cargo clippy --all-targets --all-features -- -D warnings
+      - cargo test --all-features
+
+  objects:get:
+    desc: "Download and prepare the objects (OUT=folder DOWNLOADS=folder)"
+    vars:
+      OUT: '{{.OUT | default "artifacts/objects"}}'
+      DOWNLOADS: '{{.DOWNLOADS | default "artifacts/downloads"}}'
+    cmds:
+      - uv run tools/pack.py build {{.DOWNLOADS}} {{.OUT}}
+
+  objects:lock:
+    desc: Pin the downloads again after editing tools/objects.toml
+    cmds:
+      - uv run tools/pack.py lock artifacts/downloads
+
+  fmt:
+    desc: Format code
+    cmds:
+      - cargo fmt --all
