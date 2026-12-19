@@ -22,6 +22,8 @@ pub struct RoomConfig {
     pub robot_radius_m: f32,
     /// How close the robot has to be able to come to the edge of the target.
     pub reach_m: f32,
+    /// Range of the height of the steps up to a platform against a wall. No platform if `None`.
+    pub platform_m: Option<(f32, f32)>,
     pub lighting: LightingConfig,
 }
 
@@ -33,6 +35,7 @@ impl Default for RoomConfig {
             target: None,
             robot_radius_m: 0.2,
             reach_m: 0.3,
+            platform_m: None,
             lighting: LightingConfig {
                 margin_m: 0.0,
                 ..default()
@@ -115,14 +118,53 @@ pub struct RoomLayout {
     pub heading: f32,
     /// In `pieces`.
     pub target: usize,
+    /// Its landing is the platform, with a railing along both sides.
+    pub platform: Option<Stairs>,
     pub lighting: Lighting,
     floor: usize,
 }
 
+const WOOD: Color = Color::srgb(0.55, 0.4, 0.26);
 /// Distance between the points where a robot is tried, m.
 const CELL_M: f32 = 0.1;
 /// Walls farther apart than this have room for another piece of furniture.
 const WALL_M_PER_PIECE: f32 = 2.2;
+const RAILING_M: Vec2 = Vec2::new(0.04, 0.6);
+/// Space without furniture in front of the steps.
+const STEPS_CLEAR_M: f32 = 0.9;
+
+/// The floor that a platform takes, and `clear` in front of it.
+fn footprint(platform: &Stairs, clear: f32) -> Piece {
+    let length = platform.length_m();
+    let middle = Quat::from_rotation_y(platform.yaw) * Vec3::Z * (clear - length) / 2.0;
+    Piece {
+        object: usize::MAX,
+        at: platform.at + middle.xz(),
+        yaw: platform.yaw,
+        half: Vec2::new(platform.width_m / 2.0 + RAILING_M.x, (length + clear) / 2.0),
+    }
+}
+
+fn draw_platform(rng: &mut ChaCha8Rng, rise_m: (f32, f32), half_room: f32) -> Option<Stairs> {
+    let mut stairs = Stairs {
+        at: Vec2::ZERO,
+        yaw: rng.random_range(0..4) as f32 * PI / 2.0,
+        rise_m: rng.random_range(rise_m.0..=rise_m.1),
+        tread_m: rng.random_range(0.26..0.32),
+        steps: 4,
+        width_m: rng.random_range(1.2..1.5),
+        landing_m: rng.random_range(1.0..1.3),
+        down_again: false,
+    };
+    let inward = Vec2::new(stairs.yaw.sin(), stairs.yaw.cos());
+    let along = Vec2::new(inward.y, -inward.x);
+    let side = half_room - stairs.width_m / 2.0 - 2.0 * RAILING_M.x;
+    stairs.at =
+        inward * (stairs.length_m() + 0.02 - half_room) + along * rng.random_range(-side..side);
+    footprint(&stairs, STEPS_CLEAR_M)
+        .inside(half_room)
+        .then_some(stairs)
+}
 
 impl RoomLayout {
     /// Furniture along the walls, perhaps a dining table, and things on the floor. There is
@@ -169,6 +211,12 @@ impl RoomLayout {
                 .collect()
         };
         let mut pieces: Vec<Piece> = Vec::new();
+        let platform = match config.platform_m {
+            Some(rise_m) => Some(draw_platform(rng, rise_m, half)?),
+            None => None,
+        };
+        // Keeps its place until everything else has one.
+        pieces.extend(platform.iter().map(|p| footprint(p, STEPS_CLEAR_M)));
         let place_of_target = objects.all[target].spec.place;
 
         let against_wall = |rng: &mut ChaCha8Rng, object: usize| {
@@ -257,8 +305,13 @@ impl RoomLayout {
             let _ = try_add(&mut pieces, half, 0.1, || anywhere(rng, object));
         }
 
+        if platform.is_some() {
+            pieces.remove(0);
+        }
         let target = pieces.iter().position(|p| p.object == target)?;
-        let start = find_start(rng, &pieces, half, config, target)?;
+        let mut taken = pieces.clone();
+        taken.extend(platform.iter().map(|p| footprint(p, 0.0)));
+        let start = find_start(rng, &taken, half, config, target)?;
         let lighting = Lighting::generate(rng.random(), size, 0, &config.lighting);
         Some(Self {
             size_m: size,
@@ -266,6 +319,7 @@ impl RoomLayout {
             start,
             heading: rng.random_range(-PI..PI),
             target,
+            platform,
             lighting,
             floor: rng.random_range(0..objects.floors.len()),
         })
@@ -278,6 +332,18 @@ impl RoomLayout {
         let same = self.pieces.iter().filter(|p| class(p) == wanted);
         same.map(|p| p.distance(point))
             .fold(f32::INFINITY, f32::min)
+    }
+
+    /// Whether a robot that needs this much space around its center can stand at a point.
+    pub fn is_free(&self, point: Vec2, radius_m: f32) -> bool {
+        let on_platform = self.platform.as_ref().is_none_or(|p| {
+            let off = point - p.at;
+            let own = Quat::from_rotation_y(-p.yaw) * Vec3::new(off.x, 0.0, off.y);
+            // Between the railings, or just in front of the steps.
+            let on_the_way = own.x.abs() <= p.width_m / 2.0 - radius_m && own.z <= radius_m;
+            on_the_way || footprint(p, 0.0).distance(point) > radius_m
+        });
+        on_platform && self.pieces.iter().all(|p| p.distance(point) > radius_m)
     }
 
     /// Spawns everything but the robot. To replace a room, first despawn every `StaticGeom`,
@@ -303,6 +369,27 @@ impl RoomLayout {
             .textured(texture.clone(), *side_m);
         let pose = Transform::from_xyz(0.0, -size.y / 2.0, 0.0);
         commands.spawn((Floor, Name::new("floor"), StaticGeom(geom), pose));
+        if let Some(platform) = &self.platform {
+            platform.spawn(commands, floor, WOOD);
+            let turn = Quat::from_rotation_y(platform.yaw);
+            let size = Vec3::new(
+                RAILING_M.x,
+                platform.height_m() + RAILING_M.y,
+                platform.length_m(),
+            );
+            for side in [-1.0, 1.0] {
+                let own = Vec3::new(
+                    side * (platform.width_m + size.x) / 2.0,
+                    size.y / 2.0,
+                    -size.z / 2.0,
+                );
+                let at = Vec3::new(platform.at.x, 0.0, platform.at.y) + turn * own;
+                let geom =
+                    GeomDef::new("railing", Shape::Box(size), 0.0, wall.clone()).colored(WOOD);
+                let pose = Transform::from_translation(at).with_rotation(turn);
+                commands.spawn((Name::new("railing"), StaticGeom(geom), pose));
+            }
+        }
         for (i, piece) in self.pieces.iter().enumerate() {
             let object = &objects.all[piece.object];
             let pose = Transform::from_xyz(piece.at.x, 0.001, piece.at.y)
@@ -495,6 +582,34 @@ mod tests {
             ..default()
         };
         assert!(RoomLayout::generate(0, &none, &objects).is_err());
+    }
+
+    #[test]
+    fn a_platform_is_kept_clear() {
+        let objects = objects();
+        let config = RoomConfig {
+            size_m: (4.5, 6.0),
+            platform_m: Some((0.05, 0.12)),
+            ..default()
+        };
+        for seed in 0..100 {
+            let room = RoomLayout::generate(seed, &config, &objects).unwrap();
+            let platform = room.platform.as_ref().unwrap();
+            let clear = footprint(platform, STEPS_CLEAR_M);
+            assert!(clear.inside(room.size_m / 2.0), "seed {seed}");
+            assert!(
+                room.pieces.iter().all(|p| !p.meets(&clear, 0.0)),
+                "seed {seed}"
+            );
+            assert!(
+                room.is_free(room.start, config.robot_radius_m),
+                "seed {seed}"
+            );
+            assert!(
+                room.is_free(platform.at, config.robot_radius_m),
+                "seed {seed}"
+            );
+        }
     }
 
     #[test]

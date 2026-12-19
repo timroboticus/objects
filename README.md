@@ -22,7 +22,9 @@ Everything other modules and users may rely on. If it's not listed here, it's in
 - `RoomLayout::generate(seed, &RoomConfig, &objects)`: a room with furniture along the walls, perhaps a
   dining table, things on the floor, light, and always a way from the robot's `start` to the `target`.
   `spawn` puts it in a world. `distance_to_target(point)` is the distance to the nearest one.
-- `RoomConfig { size_m, things, target, robot_radius_m, reach_m, lighting }`.
+- `RoomConfig { size_m, things, target, robot_radius_m, reach_m, platform_m, lighting }`. `platform_m` is a range
+  of step heights: four steps up to a platform against a wall, with a railing (`RoomLayout::platform`).
+- `RoomLayout::is_free(point, radius_m)`: whether a robot can stand there, on the platform too.
 - `Piece`: an object's place in a room.
 
 ## Usage
