@@ -5,7 +5,7 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 
 [dependencies]
-engine = { git = "https://github.com/timroboticus/engine", tag = "v0.7.0" }
+engine = { git = "https://github.com/timroboticus/engine", tag = "v0.8.0" }
 bevy = { version = "0.20.1", default-features = false }
 gltf = { version = "1.4", default-features = false, features = ["import", "utils"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
