@@ -408,6 +408,7 @@ fn spawn_object(commands: &mut Commands, object: &Object, pose: Transform, name:
         restitution: 0.0,
         roughness: None,
         source: "estimate".into(),
+        ..default()
     };
     let mass_kg = object.spec.mass_kg;
     let geom = GeomDef::new(
@@ -627,6 +628,7 @@ mod tests {
             restitution: 0.0,
             roughness: None,
             source: String::new(),
+            ..default()
         };
         let mut app = headless_app(5);
         room.spawn(&mut app.world_mut().commands(), &objects, &floor);
