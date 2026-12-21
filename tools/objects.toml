@@ -148,10 +148,11 @@ class = "bench"
 mass_kg = 15.0
 place = "Wall"
 
+# Its mesh holds 0.42 l, and apples are 0.80 to 0.85 kg/l (they float). 0.18 kg would be half as dense.
 [objects.apple]
 from = "ph/food_apple_01"
 class = "apple"
-mass_kg = 0.18
+mass_kg = 0.34
 place = "Floor"
 
 [objects.bananas]
