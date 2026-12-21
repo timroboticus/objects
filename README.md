@@ -1,7 +1,10 @@
 # objects
 
 Real furniture and things for simulated rooms: 80 objects of 36 kinds in their real size, most of them
-kinds that detectors trained on COCO know, and rooms furnished with them.
+kinds that detectors trained on COCO know, and rooms furnished with them. Rooms made from recipes add
+82 downloaded things (dishes, toys, shoes, books, food...) and a few that this module makes itself,
+and build cabinets, wardrobes, kitchens, beds and doors from panels, with doors and drawers on real
+joints.
 
 The objects are not in this repository. `go-task objects:get` downloads the originals from
 [Poly Haven](https://polyhaven.com) (CC0) and Google's
@@ -27,6 +30,40 @@ Everything other modules and users may rely on. If it's not listed here, it's in
 - `RoomLayout::is_free(point, radius_m)`: whether a robot can stand there, on the platform too.
 - `Piece`: an object's place in a room.
 
+### Rooms from recipes
+
+- `Recipe::named(name)` for one of `ROOM_TYPES` (`living`, `kitchen`, `bedroom`, `child`, `hall`,
+  `office`; the RON files in `rooms/`), or `Recipe::from_ron(text)` for your own.
+- `RoomLayout::furnish(seed, &recipe, &FurnishConfig, &objects)`: one room with walls, doors,
+  windows, furniture, things where they belong and, by `mess` level (0 tidy to 3), things out of
+  place, clothes and dirt. It tries rooms until one breaks no "must" rule of `check` and at most two
+  "should" rules, or fails after `tries` saying why most rooms failed. `layout.interior` holds it
+  all; `spawn` puts it in a world like a generated room.
+- `FurnishConfig { robot_radius_m, reach_m, reach_band_m, push_n, vacuum_m, mess, dirt_specks,
+  garments, target, lighting, tries }`: the robot it is for (handles and homes only count within
+  `reach_band_m` and below `push_n`), and the dirt budget in specks.
+- `check(&layout, &objects) -> Vec<Violation { rule, must, what }>` and `RULES`: the rules of the
+  interior spec (`docs/rooms/rooms.md`, section 9), one violation per rule at most.
+- `Interior { kind, mess, floor, walls, ceiling_m, doors, windows, radiators, furniture, things,
+  garments, homes, dirt, dirt_zones, open, .. }` with `Furniture { name, class, rect, look, surfaces,
+  .. }`, `Thing { object, item, pose, on, belongs, mess, .. }` and `Home`.
+- Furniture that opens is `Look::Built(Built)`: panels, and `moving` parts with a `Motion` (`Hinge` or
+  `Slide` about an axis), limits, dry friction, damping and the force to open it. `spawn` makes each a
+  `BodyTree` with engine `Hinge` and `Slide` joints; `Opened` lists what starts open. Room doors are
+  unlatched leaves on a hinge. `Cabinet`, `Row`, `Fittings` build your own.
+- Dirt: `Interior::dirt` is a list of `Scatter { kind, count, low, high, kg, zone, .. }` in 10 cm
+  squares, that `spawn` hands to the engine's `Dirt::scatter`; `Dirt` names the engine's kinds.
+  `dirt_specks` (10^5) caps the specks per room; each speck stands for more mass when real dirt
+  would need more.
+- Clothes: `Interior::garments` are `Garment { kind, at, yaw, on, how, rect, mass_kg, belongs, mess }`,
+  plain data, at most `FurnishConfig::garments` (5) per room. `spawn` makes each the engine's cloth
+  (`engine::prelude::Garment`, laid `Crumpled`, `Hung`, `Folded` or `Flat`); jackets and scarves are
+  a T-shirt and a dish towel until the engine has them.
+- `layout.entries(&objects)` lists furniture (`f3`), things (`t12`) and garments (`g0`) with class,
+  place, what they are on, the class of where they belong and whether they are open;
+  `layout.dirt_patches()` the dirt of each zone; `support_at(point)` what a moved thing is on.
+  `spawn` marks their entities with `Listed(id)`.
+
 ## Usage
 
 ```toml
@@ -39,6 +76,8 @@ objects = { git = "https://github.com/timroboticus/objects", tag = "v0.4.0" }
 ```sh
 go-task check          # fmt, clippy, tests
 go-task objects:get    # into artifacts/, needs uv
+cargo run --release --example rooms -- kitchen 3 --mess 2   # describe one room and its rule breaks
+cargo run --release --example rooms -- --many 200 --out DIR # contact sheet, rule pass rates, times
 go-task objects:lock   # after adding to tools/objects.toml: pins the new downloads
 ```
 

@@ -8,6 +8,7 @@ use rand::seq::{IndexedRandom, SliceRandom};
 use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 
+use crate::interior::Interior;
 use crate::load::{Object, Objects, Place};
 
 #[derive(Clone, Debug)]
@@ -57,6 +58,16 @@ pub struct Piece {
 }
 
 impl Piece {
+    /// A piece with the given footprint, half its width and depth.
+    pub fn placed(object: usize, at: Vec2, yaw: f32, half: Vec2) -> Self {
+        Self {
+            object,
+            at,
+            yaw,
+            half,
+        }
+    }
+
     fn new(object: usize, at: Vec2, yaw: f32, objects: &Objects) -> Self {
         let half = objects.all[object].size().xz() / 2.0;
         Self {
@@ -122,6 +133,10 @@ pub struct RoomLayout {
     pub platform: Option<Stairs>,
     pub lighting: Lighting,
     floor: usize,
+    /// Walls, doors, furniture that opens, things and dirt of a room made by
+    /// [`RoomLayout::furnish`]. Its downloaded furniture and things on the floor are also in
+    /// `pieces`.
+    pub interior: Option<Interior>,
 }
 
 const WOOD: Color = Color::srgb(0.55, 0.4, 0.26);
@@ -167,11 +182,36 @@ fn draw_platform(rng: &mut ChaCha8Rng, rise_m: (f32, f32), half_room: f32) -> Op
 }
 
 impl RoomLayout {
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn from_interior(
+        size_m: f32,
+        pieces: Vec<Piece>,
+        start: Vec2,
+        heading: f32,
+        target: usize,
+        lighting: Lighting,
+        floor: usize,
+        interior: Interior,
+    ) -> Self {
+        Self {
+            size_m,
+            pieces,
+            start,
+            heading,
+            target,
+            platform: None,
+            lighting,
+            floor,
+            interior: Some(interior),
+        }
+    }
+
     /// Furniture along the walls, perhaps a dining table, and things on the floor. There is
     /// always a way from the start to the target.
     pub fn generate(seed: u64, config: &RoomConfig, objects: &Objects) -> Result<Self, String> {
         let class = config.target.as_deref();
         let wanted: Vec<usize> = (0..objects.all.len())
+            .filter(|&i| objects.all[i].spec.place.is_old())
             .filter(|&i| class.is_none_or(|c| objects.all[i].spec.class == c))
             .collect();
         if wanted.is_empty() || objects.floors.is_empty() {
@@ -322,6 +362,7 @@ impl RoomLayout {
             platform,
             lighting,
             floor: rng.random_range(0..objects.floors.len()),
+            interior: None,
         })
     }
 
@@ -343,12 +384,27 @@ impl RoomLayout {
             let on_the_way = own.x.abs() <= p.width_m / 2.0 - radius_m && own.z <= radius_m;
             on_the_way || footprint(p, 0.0).distance(point) > radius_m
         });
-        on_platform && self.pieces.iter().all(|p| p.distance(point) > radius_m)
+        let inside = self
+            .interior
+            .as_ref()
+            .is_none_or(|room| room.is_free(point, radius_m));
+        inside && on_platform && self.pieces.iter().all(|p| p.distance(point) > radius_m)
     }
 
     /// Spawns everything but the robot. To replace a room, first despawn every `StaticGeom`,
     /// `BodyTree`, `SimBody` and `Lamp`.
     pub fn spawn(&self, commands: &mut Commands, objects: &Objects, floor: &MaterialSpec) {
+        if let Some(interior) = &self.interior {
+            crate::show::spawn(
+                interior,
+                &self.lighting,
+                commands,
+                objects,
+                floor,
+                self.floor,
+            );
+            return;
+        }
         let light = &self.lighting;
         for (lamp, pose) in &light.lamps {
             commands.spawn((Name::new("lamp"), *lamp, *pose));
@@ -400,7 +456,12 @@ impl RoomLayout {
 }
 
 /// Things on the floor can be pushed, the rest is too heavy for a small robot and stands still.
-fn spawn_object(commands: &mut Commands, object: &Object, pose: Transform, name: &str) {
+pub(crate) fn spawn_object(
+    commands: &mut Commands,
+    object: &Object,
+    pose: Transform,
+    name: &str,
+) -> Entity {
     let material = MaterialSpec {
         id: object.spec.id.clone(),
         density_kg_m3: 0.0,
@@ -417,12 +478,16 @@ fn spawn_object(commands: &mut Commands, object: &Object, pose: Transform, name:
         mass_kg,
         material,
     );
-    if object.spec.place == Place::Floor {
+    if matches!(object.spec.place, Place::Floor | Place::Thing) {
         let mut body = BodyDef::new(name, JointDef::Free).at(pose);
         body.geoms.push(geom);
-        commands.spawn((Name::new(name.to_string()), BodyTree(body)));
+        commands
+            .spawn((Name::new(name.to_string()), BodyTree(body)))
+            .id()
     } else {
-        commands.spawn((Name::new(name.to_string()), StaticGeom(geom), pose));
+        commands
+            .spawn((Name::new(name.to_string()), StaticGeom(geom), pose))
+            .id()
     }
 }
 
@@ -526,6 +591,7 @@ mod tests {
                 credit: String::new(),
                 license: String::new(),
             },
+            top: Arc::new(crate::load::Top::of(std::iter::empty())),
             mesh: Arc::new(mesh),
         }
     }

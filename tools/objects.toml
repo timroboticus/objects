@@ -491,6 +491,586 @@ class = "dining table"
 mass_kg = 25.0
 place = "Free"
 
+# Things for rooms made from recipes. They go into `rooms.ron`, which `RoomLayout::generate`
+# never reads, so that its rooms stay as they were.
+
+[objects.shoe_running]
+from = "gso/ASICS_GEL1140V_WhiteBlackSilver"
+class = "shoe"
+mass_kg = 0.30
+place = "Thing"
+index = "rooms"
+
+[objects.shoe_trainer]
+from = "gso/Reebok_VERSA_TRAIN"
+class = "shoe"
+mass_kg = 0.32
+place = "Thing"
+index = "rooms"
+
+[objects.shoe_sneaker]
+from = "gso/Mens_Striper_Sneaker_in_White_rnp8HUli59Y"
+class = "shoe"
+mass_kg = 0.35
+place = "Thing"
+index = "rooms"
+
+[objects.shoe_boat]
+from = "gso/Timberland_Mens_Classic_2Eye_Boat_Shoe"
+class = "shoe"
+mass_kg = 0.40
+place = "Thing"
+index = "rooms"
+
+[objects.shoe_flat]
+from = "gso/Tieks_Ballet_Flats_Electric_Snake"
+class = "shoe"
+mass_kg = 0.15
+place = "Thing"
+index = "rooms"
+
+[objects.sandal]
+from = "gso/NAPA_VALLEY_NAVAJO_SANDAL"
+class = "shoe"
+mass_kg = 0.25
+place = "Thing"
+index = "rooms"
+
+[objects.boot_ankle]
+from = "gso/Womens_Betty_Chukka_Boot_in_Navy_aEE8OqvMII4"
+class = "boot"
+mass_kg = 0.45
+place = "Thing"
+index = "rooms"
+
+[objects.boot_tall]
+from = "gso/UGG_Bailey_Button_Womens_Boots_Black_7"
+class = "boot"
+mass_kg = 0.60
+place = "Thing"
+index = "rooms"
+
+[objects.boot_bootie]
+from = "gso/Rayna_BootieWP"
+class = "boot"
+mass_kg = 0.50
+place = "Thing"
+index = "rooms"
+
+[objects.fire_truck]
+from = "gso/FIRE_TRUCK"
+class = "truck"
+mass_kg = 0.25
+place = "Thing"
+index = "rooms"
+
+[objects.toy_car]
+from = "gso/Vtech_Cruise_Learn_Car_25_Years"
+class = "car"
+mass_kg = 0.80
+place = "Thing"
+index = "rooms"
+
+[objects.toy_train]
+from = "gso/CAR_CARRIER_TRAIN"
+class = "train"
+mass_kg = 0.15
+place = "Thing"
+index = "rooms"
+
+[objects.sorting_train]
+from = "gso/SORTING_TRAIN"
+class = "train"
+mass_kg = 0.40
+place = "Thing"
+index = "rooms"
+
+[objects.spinosaurus]
+from = "gso/Schleich_Spinosaurus_Action_Figure"
+class = "dinosaur"
+mass_kg = 0.15
+place = "Thing"
+index = "rooms"
+
+[objects.triceratops]
+from = "gso/Great_Dinos_Triceratops_Toy"
+class = "dinosaur"
+mass_kg = 0.05
+place = "Thing"
+index = "rooms"
+
+[objects.foam_dragon]
+from = "gso/Animal_Planet_Foam_2Headed_Dragon"
+class = "dinosaur"
+mass_kg = 0.10
+place = "Thing"
+index = "rooms"
+
+[objects.mario]
+from = "gso/Nintendo_Mario_Action_Figure"
+class = "action figure"
+mass_kg = 0.05
+place = "Thing"
+index = "rooms"
+
+[objects.spiderman]
+from = "gso/SpiderMan_Titan_Hero_12Inch_Action_Figure_5Hnn4mtkFsP"
+class = "action figure"
+mass_kg = 0.25
+place = "Thing"
+index = "rooms"
+
+[objects.doll_family]
+from = "gso/DOLL_FAMILY"
+class = "doll"
+mass_kg = 0.15
+place = "Thing"
+index = "rooms"
+
+[objects.farm_animal]
+from = "gso/FARM_ANIMAL"
+class = "toy animal"
+mass_kg = 0.20
+place = "Thing"
+index = "rooms"
+
+[objects.stacking_ring]
+from = "gso/STACKING_RING"
+class = "stacking toy"
+mass_kg = 0.25
+place = "Thing"
+index = "rooms"
+
+[objects.stacking_bear]
+from = "gso/STACKING_BEAR"
+class = "stacking toy"
+mass_kg = 0.25
+place = "Thing"
+index = "rooms"
+
+[objects.xylophone]
+from = "gso/OVAL_XYLOPHONE"
+class = "xylophone"
+mass_kg = 0.40
+place = "Thing"
+index = "rooms"
+
+[objects.buzzy_bee]
+from = "gso/Fisher_price_Classic_Toys_Buzzy_Bee"
+class = "pull toy"
+mass_kg = 0.30
+place = "Thing"
+index = "rooms"
+
+[objects.plush]
+from = "gso/Little_Big_Planet_3_Plush_Edition"
+class = "teddy bear"
+mass_kg = 0.15
+place = "Thing"
+index = "rooms"
+
+[objects.puzzle]
+from = "gso/Melissa_Doug_Chunky_Puzzle_Vehicles"
+class = "puzzle"
+mass_kg = 0.45
+place = "Thing"
+index = "rooms"
+
+[objects.board_game]
+from = "gso/Hasbro_Life_Board_Game"
+class = "board game"
+mass_kg = 1.20
+place = "Thing"
+index = "rooms"
+
+[objects.blocks_box]
+from = "gso/50_BLOCKS"
+class = "blocks"
+mass_kg = 0.90
+place = "Thing"
+index = "rooms"
+
+[objects.castle_blocks]
+from = "gso/CASTLE_BLOCKS"
+class = "blocks"
+mass_kg = 0.70
+place = "Thing"
+index = "rooms"
+
+[objects.duplo_box]
+from = "gso/LEGO_Duplo_Build_and_Play_Box_4629"
+class = "blocks"
+mass_kg = 1.00
+place = "Thing"
+index = "rooms"
+
+[objects.crayons]
+from = "gso/Crayola_Crayons_24_count"
+class = "crayons"
+mass_kg = 0.12
+place = "Thing"
+index = "rooms"
+
+[objects.pencil_case]
+from = "gso/Big_Dot_Aqua_Pencil_Case"
+class = "pencil case"
+mass_kg = 0.20
+place = "Thing"
+index = "rooms"
+
+[objects.bin_small]
+from = "gso/Curver_Storage_Bin_Black_Small"
+class = "toy bin"
+mass_kg = 0.30
+place = "Thing"
+index = "rooms"
+
+[objects.basket]
+from = "gso/Target_Basket_Medium"
+class = "toy bin"
+mass_kg = 0.40
+place = "Thing"
+index = "rooms"
+
+[objects.basket_fabric]
+from = "gso/Threshold_Basket_Natural_Finish_Fabric_Liner_Small"
+class = "toy bin"
+mass_kg = 0.25
+place = "Thing"
+index = "rooms"
+
+
+[objects.basket_wicker]
+from = "ph/wicker_basket_02"
+class = "toy bin"
+mass_kg = 0.60
+place = "Furniture"
+index = "rooms"
+
+[objects.plate]
+from = "gso/Threshold_Bistro_Ceramic_Dinner_Plate_Ruby_Ring"
+class = "plate"
+mass_kg = 0.55
+place = "Thing"
+index = "rooms"
+
+[objects.plate_square]
+from = "gso/Threshold_Dinner_Plate_Square_Rim_White_Porcelain"
+class = "plate"
+mass_kg = 0.60
+place = "Thing"
+index = "rooms"
+
+[objects.side_plate]
+from = "gso/Room_Essentials_Salad_Plate_Turquoise"
+class = "plate"
+mass_kg = 0.35
+place = "Thing"
+index = "rooms"
+
+[objects.side_plate_square]
+from = "gso/Threshold_Salad_Plate_Square_Rim_Porcelain"
+class = "plate"
+mass_kg = 0.40
+place = "Thing"
+index = "rooms"
+
+[objects.cereal_bowl]
+from = "gso/Threshold_Bead_Cereal_Bowl_White"
+class = "bowl"
+mass_kg = 0.35
+place = "Thing"
+index = "rooms"
+
+[objects.knife]
+from = "ph/fish_knife"
+class = "knife"
+mass_kg = 0.06
+place = "Thing"
+index = "rooms"
+
+[objects.spoon_wooden]
+from = "ph/wooden_spoon"
+class = "spoon"
+mass_kg = 0.04
+place = "Thing"
+index = "rooms"
+
+[objects.frying_pan]
+from = "gso/Chefmate_8_Frypan"
+class = "frying pan"
+mass_kg = 0.70
+place = "Thing"
+index = "rooms"
+
+[objects.cast_iron_pan]
+from = "gso/Calphalon_Kitchen_Essentials_12_Cast_Iron_Fry_Pan_Black"
+class = "frying pan"
+mass_kg = 3.00
+place = "Thing"
+index = "rooms"
+
+[objects.pot]
+from = "ph/pot_enamel_01"
+class = "pot"
+mass_kg = 1.20
+place = "Thing"
+index = "rooms"
+
+[objects.casserole]
+from = "gso/Corningware_CW_by_Corningware_3qt_Oblong_Casserole_Dish_Blue"
+class = "casserole"
+mass_kg = 1.60
+place = "Thing"
+index = "rooms"
+
+[objects.cutting_board]
+from = "ph/wooden_cutting_board"
+class = "cutting board"
+mass_kg = 0.80
+place = "Thing"
+index = "rooms"
+
+[objects.kettle]
+from = "ph/vintage_electric_kettle"
+class = "kettle"
+mass_kg = 1.10
+place = "Thing"
+index = "rooms"
+
+[objects.coffee_maker]
+from = "gso/Black_Decker_CM2035B_12Cup_Thermal_Coffeemaker"
+class = "coffee maker"
+mass_kg = 2.50
+place = "Thing"
+index = "rooms"
+
+[objects.dish_rack]
+from = "gso/Room_Essentials_Dish_Drainer_Collapsible_White"
+class = "dish rack"
+mass_kg = 0.40
+place = "Thing"
+index = "rooms"
+
+[objects.cereal_box]
+from = "gso/Vans_Cereal_Honey_Nut_Crunch_11_oz_box"
+class = "cereal box"
+mass_kg = 0.35
+place = "Thing"
+index = "rooms"
+
+[objects.bread]
+from = "ph/hamburger_buns"
+class = "bread"
+mass_kg = 0.30
+place = "Thing"
+index = "rooms"
+
+[objects.lemon]
+from = "ph/lemon"
+class = "lemon"
+mass_kg = 0.10
+place = "Thing"
+index = "rooms"
+
+[objects.croissant]
+from = "ph/croissant"
+class = "croissant"
+mass_kg = 0.06
+place = "Thing"
+index = "rooms"
+
+[objects.dish_towel]
+from = "gso/Cole_Hardware_Dishtowel_Blue"
+class = "towel"
+mass_kg = 0.10
+place = "Thing"
+index = "rooms"
+
+[objects.bath_towel]
+from = "gso/Provence_Bath_Towel_Royal_Blue"
+class = "towel"
+mass_kg = 0.60
+place = "Thing"
+index = "rooms"
+
+[objects.hand_towel]
+from = "gso/Threshold_Hand_Towel_Blue_Medallion_16_x_27"
+class = "towel"
+mass_kg = 0.20
+place = "Thing"
+index = "rooms"
+
+[objects.hat]
+from = "gso/DPC_Handmade_Hat_Brown"
+class = "hat"
+mass_kg = 0.15
+place = "Thing"
+index = "rooms"
+
+[objects.gloves]
+from = "gso/DPC_Thinsulate_Isolate_Gloves_Brown"
+class = "gloves"
+mass_kg = 0.12
+place = "Thing"
+index = "rooms"
+
+[objects.book_scanned]
+from = "gso/Eat_to_Live_The_Amazing_NutrientRich_Program_for_Fast_and_Sustained_Weight_Loss_Revised_Edition_Book"
+class = "book"
+mass_kg = 0.45
+place = "Thing"
+index = "rooms"
+
+
+[objects.clipboard]
+from = "ph/clipboard"
+class = "clipboard"
+mass_kg = 0.25
+place = "Thing"
+index = "rooms"
+
+[objects.supplies]
+from = "ph/stationery_supplies"
+class = "pen cup"
+mass_kg = 0.40
+place = "Thing"
+index = "rooms"
+
+
+[objects.waste_basket]
+from = "gso/Hefty_Waste_Basket_Decorative_Bronze_85_liter"
+class = "waste basket"
+mass_kg = 0.50
+place = "Furniture"
+index = "rooms"
+
+[objects.bookend]
+from = "gso/Victor_Reversible_Bookend"
+class = "bookend"
+mass_kg = 0.30
+place = "Thing"
+index = "rooms"
+
+[objects.picture_frame]
+from = "ph/standing_picture_frame_01"
+class = "picture frame"
+mass_kg = 0.40
+place = "Thing"
+index = "rooms"
+
+[objects.dust_pan_brush]
+from = "gso/Ocedar_Snap_On_Dust_Pan_And_Brush_1_ct"
+class = "dustpan"
+mass_kg = 0.30
+place = "Thing"
+index = "rooms"
+
+[objects.dustpan]
+from = "ph/dustpan"
+class = "dustpan"
+mass_kg = 0.25
+place = "Thing"
+index = "rooms"
+
+[objects.broom]
+from = "ph/plastic_broom"
+class = "broom"
+mass_kg = 0.60
+place = "Thing"
+index = "rooms"
+
+[objects.nightstand_painted]
+from = "ph/painted_wooden_nightstand"
+class = "nightstand"
+mass_kg = 12.0
+place = "Furniture"
+index = "rooms"
+
+[objects.nightstand_classic]
+from = "ph/ClassicNightstand_01"
+class = "nightstand"
+mass_kg = 14.0
+place = "Furniture"
+index = "rooms"
+
+[objects.side_table]
+from = "ph/side_table_01"
+class = "side table"
+mass_kg = 6.0
+place = "Furniture"
+index = "rooms"
+
+[objects.side_table_tall]
+from = "ph/side_table_tall_01"
+class = "side table"
+mass_kg = 5.0
+place = "Furniture"
+index = "rooms"
+
+[objects.stove]
+from = "ph/electric_stove"
+class = "oven"
+mass_kg = 45.0
+place = "Furniture"
+index = "rooms"
+
+[objects.kitchen_table_round]
+from = "ph/round_wooden_table_02"
+class = "dining table"
+mass_kg = 18.0
+place = "Furniture"
+index = "rooms"
+
+[objects.desk_wood]
+from = "ph/wooden_table_02"
+class = "dining table"
+mass_kg = 25.0
+place = "Furniture"
+index = "rooms"
+
+[objects.school_desk]
+from = "ph/SchoolDesk_01"
+class = "dining table"
+mass_kg = 12.0
+place = "Furniture"
+index = "rooms"
+
+[objects.stool]
+from = "ph/wooden_stool_01"
+class = "stool"
+mass_kg = 3.0
+place = "Furniture"
+index = "rooms"
+
+[objects.desk_lamp]
+from = "ph/desk_lamp_arm_01"
+class = "lamp"
+mass_kg = 1.5
+place = "Furniture"
+index = "rooms"
+
+[objects.wall_clock]
+from = "ph/wall_clock"
+class = "clock"
+mass_kg = 0.8
+place = "Furniture"
+index = "rooms"
+
+[objects.mirror]
+from = "ph/ornate_mirror_01"
+class = "mirror"
+mass_kg = 6.0
+place = "Furniture"
+index = "rooms"
+
+[objects.shelf_low]
+from = "ph/painted_wooden_shelves"
+class = "shelf"
+mass_kg = 15.0
+place = "Furniture"
+index = "rooms"
+
 # Side of the real floor that one picture covers, in meters.
 [floors]
 wood_floor = 1.7

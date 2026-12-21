@@ -13,7 +13,7 @@
 """Downloads the originals in `objects.toml` and prepares them for `Objects::load`.
 
     uv run tools/pack.py build DOWNLOADS OUT   # checks every download against sources.json
-    uv run tools/pack.py lock DOWNLOADS        # rewrites sources.json after editing objects.toml
+    uv run tools/pack.py lock DOWNLOADS        # pins what objects.toml added to sources.json
 
 Each object becomes one .glb of a few thousand triangles with 1024-pixel textures, and convex pieces
 for the physics.
@@ -75,10 +75,13 @@ def fetch(url: str) -> bytes:
 
 
 def lock(downloads: Path) -> None:
-    """Asks both collections for the files of every object, and pins them by SHA-256."""
+    """Asks both collections for the files of every object, and pins new ones by SHA-256. Files that
+    are pinned already keep their pin, so that objects prepared earlier stay valid."""
     origins = sorted({o["from"] for o in CATALOG["objects"].values()})
     assets = json.loads(fetch(f"{POLY_HAVEN}/assets"))
-    tree = f"https://api.github.com/repos/{SCANNED}/git/trees/{SCANNED_COMMIT}?recursive=1"
+    tree = (
+        f"https://api.github.com/repos/{SCANNED}/git/trees/{SCANNED_COMMIT}?recursive=1"
+    )
     scanned = [f["path"] for f in json.loads(fetch(tree))["tree"]]
     files, credits = {}, {}
     for origin in origins:
@@ -86,7 +89,9 @@ def lock(downloads: Path) -> None:
         if kind == "ph":
             gltf = json.loads(fetch(f"{POLY_HAVEN}/files/{name}"))["gltf"]["1k"]["gltf"]
             files[f"{origin}/{name}.gltf"] = gltf["url"]
-            files |= {f"{origin}/{path}": f["url"] for path, f in gltf["include"].items()}
+            files |= {
+                f"{origin}/{path}": f["url"] for path, f in gltf["include"].items()
+            }
             credits[origin] = {
                 "source": f"https://polyhaven.com/a/{name}",
                 "credit": ", ".join(assets[name]["authors"]),
@@ -104,19 +109,25 @@ def lock(downloads: Path) -> None:
                 "license": "CC-BY-4.0",
             }
     for name in CATALOG["floors"]:
-        files[f"floors/{name}.jpg"] = json.loads(fetch(f"{POLY_HAVEN}/files/{name}"))["Diffuse"][
-            "1k"
-        ]["jpg"]["url"]
+        files[f"floors/{name}.jpg"] = json.loads(fetch(f"{POLY_HAVEN}/files/{name}"))[
+            "Diffuse"
+        ]["1k"]["jpg"]["url"]
+
+    old = json.loads(SOURCES.read_text())["files"] if SOURCES.exists() else {}
 
     def pin(item: tuple[str, str]) -> tuple[str, dict]:
         path, url = item
+        if path in old:
+            return path, old[path]
         content = fetch(url)
         save(downloads / path, content)
         return path, {"url": url, "sha256": hashlib.sha256(content).hexdigest()}
 
     with ThreadPoolExecutor(12) as pool:
         pinned = dict(pool.map(pin, sorted(files.items())))
-    SOURCES.write_text(json.dumps({"credits": credits, "files": pinned}, indent=1) + "\n")
+    SOURCES.write_text(
+        json.dumps({"credits": credits, "files": pinned}, indent=1) + "\n"
+    )
 
 
 def save(path: Path, content: bytes) -> None:
@@ -130,7 +141,10 @@ def download(downloads: Path, files: dict[str, dict]) -> None:
     def get(item: tuple[str, dict]) -> None:
         path, source = item
         target = downloads / path
-        if target.exists() and hashlib.sha256(target.read_bytes()).hexdigest() == source["sha256"]:
+        if (
+            target.exists()
+            and hashlib.sha256(target.read_bytes()).hexdigest() == source["sha256"]
+        ):
             return
         content = fetch(source["url"])
         if hashlib.sha256(content).hexdigest() != source["sha256"]:
@@ -159,13 +173,17 @@ def load_gltf(path: Path) -> list[dict]:
         start = (view.byteOffset or 0) + (accessor.byteOffset or 0)
         count = stride * (accessor.count - 1) + size
         raw = np.frombuffer(buffers[view.buffer], np.uint8, count=count, offset=start)
-        rows = np.lib.stride_tricks.as_strided(raw, (accessor.count, size), (stride, 1)).copy()
+        rows = np.lib.stride_tricks.as_strided(
+            raw, (accessor.count, size), (stride, 1)
+        ).copy()
         return rows.view(kind).reshape(accessor.count, width)
 
     def picture(info: TextureInfo | None) -> Image.Image | None:
         if info is None:
             return None
-        return Image.open(path.parent / gltf.images[gltf.textures[info.index].source].uri)
+        return Image.open(
+            path.parent / gltf.images[gltf.textures[info.index].source].uri
+        )
 
     def placed(node: Node) -> np.ndarray:
         if node.matrix:
@@ -197,8 +215,10 @@ def load_gltf(path: Path) -> list[dict]:
                 roughness = look.roughnessFactor or 1.0
             parts.append(
                 {
-                    "pos": numbers(part.attributes.POSITION) @ world[:3, :3].T + world[:3, 3],
-                    "nor": normals / (np.linalg.norm(normals, axis=1, keepdims=True) + 1e-12),
+                    "pos": numbers(part.attributes.POSITION) @ world[:3, :3].T
+                    + world[:3, 3],
+                    "nor": normals
+                    / (np.linalg.norm(normals, axis=1, keepdims=True) + 1e-12),
                     "uv": numbers(part.attributes.TEXCOORD_0),
                     "idx": triangles,
                     "picture": picture(look.baseColorTexture),
@@ -231,14 +251,18 @@ def load_scanned(folder: Path) -> tuple[list[dict], list[np.ndarray]]:
         "material": 0,
     }
     pieces = sorted(folder.glob("model_collision_*.obj"))
-    return [part], [upright(np.asarray(trimesh.load(p, process=False).vertices)) for p in pieces]
+    return [part], [
+        upright(np.asarray(trimesh.load(p, process=False).vertices)) for p in pieces
+    ]
 
 
 # Simplifying
 
 
 def weld(part: dict) -> None:
-    corners = np.concatenate([part["pos"], part["nor"], part["uv"]], 1).astype(np.float32)
+    corners = np.concatenate([part["pos"], part["nor"], part["uv"]], 1).astype(
+        np.float32
+    )
     keys = np.round(corners / 1e-5).astype(np.int64)
     _, first, inverse = np.unique(keys, axis=0, return_index=True, return_inverse=True)
     part["idx"] = inverse.reshape(-1)[part["idx"]].astype(np.uint32)
@@ -296,7 +320,9 @@ def convex(points: np.ndarray) -> np.ndarray:
     distance = np.linalg.norm(corners - corners[chosen[0]], axis=1)
     while len(chosen) < HULL_CORNERS:
         chosen.append(int(np.argmax(distance)))
-        distance = np.minimum(distance, np.linalg.norm(corners - corners[chosen[-1]], axis=1))
+        distance = np.minimum(
+            distance, np.linalg.norm(corners - corners[chosen[-1]], axis=1)
+        )
     return corners[chosen]
 
 
@@ -304,10 +330,17 @@ def convex_pieces(parts: list[dict]) -> list[np.ndarray]:
     solid = [p for p in parts if not p["holes"]]
     starts = np.cumsum([0] + [len(p["pos"]) for p in solid])
     triangles = [p["idx"] + start for p, start in zip(solid, starts, strict=False)]
-    mesh = trimesh.Trimesh(np.concatenate([p["pos"] for p in solid]), np.concatenate(triangles))
+    mesh = trimesh.Trimesh(
+        np.concatenate([p["pos"] for p in solid]), np.concatenate(triangles)
+    )
     mesh.merge_vertices()
     shape = coacd.Mesh(mesh.vertices, mesh.faces)
-    options = {"threshold": 0.08, "max_convex_hull": 16, "preprocess_resolution": 40, "seed": 0}
+    options = {
+        "threshold": 0.08,
+        "max_convex_hull": 16,
+        "preprocess_resolution": 40,
+        "seed": 0,
+    }
     return [piece[0] for piece in coacd.run_coacd(shape, **options)]
 
 
@@ -343,7 +376,9 @@ def write_glb(out: Path, parts: list[dict], hulls: list[np.ndarray]) -> None:
 
     def view(content: bytes) -> int:
         data.extend(bytes(-len(data) % 4))
-        gltf.bufferViews.append(BufferView(buffer=0, byteOffset=len(data), byteLength=len(content)))
+        gltf.bufferViews.append(
+            BufferView(buffer=0, byteOffset=len(data), byteLength=len(content))
+        )
         data.extend(content)
         return len(gltf.bufferViews) - 1
 
@@ -378,7 +413,9 @@ def write_glb(out: Path, parts: list[dict], hulls: list[np.ndarray]) -> None:
     for part in parts:
         if part["material"] not in materials:
             look = PbrMetallicRoughness(
-                baseColorTexture=texture(part), metallicFactor=0, roughnessFactor=part["roughness"]
+                baseColorTexture=texture(part),
+                metallicFactor=0,
+                roughnessFactor=part["roughness"],
             )
             alpha = "MASK" if part["holes"] else "OPAQUE"
             gltf.materials.append(Material(pbrMetallicRoughness=look, alphaMode=alpha))
@@ -391,8 +428,14 @@ def write_glb(out: Path, parts: list[dict], hulls: list[np.ndarray]) -> None:
         indices = numbers(part["idx"].reshape(-1), "SCALAR")
         material = materials[part["material"]]
         looks.append(Primitive(attributes=corners, indices=indices, material=material))
-    pieces = [Primitive(attributes=Attributes(POSITION=numbers(h, "VEC3")), mode=0) for h in hulls]
-    gltf.meshes = [Mesh(name="looks", primitives=looks), Mesh(name="pieces", primitives=pieces)]
+    pieces = [
+        Primitive(attributes=Attributes(POSITION=numbers(h, "VEC3")), mode=0)
+        for h in hulls
+    ]
+    gltf.meshes = [
+        Mesh(name="looks", primitives=looks),
+        Mesh(name="pieces", primitives=pieces),
+    ]
     gltf.nodes = [Node(mesh=0)]
     gltf.scenes, gltf.scene = [Scene(nodes=[0])], 0
     gltf.buffers = [Buffer(byteLength=len(data))]
@@ -405,14 +448,19 @@ def job(work: tuple[str, Path, Path]) -> str:
     coacd.set_log_level("error")
     item = CATALOG["objects"][name]
     prepare(
-        downloads / item["from"], out / f"{name}.glb", item.get("keep"), item.get("stand", False)
+        downloads / item["from"],
+        out / f"{name}.glb",
+        item.get("keep"),
+        item.get("stand", False),
     )
     return name
 
 
 def build(downloads: Path, out: Path) -> None:
     sources = json.loads(SOURCES.read_text())
-    print(f"Downloading {len(sources['files'])} files (those already there are only checked)")
+    print(
+        f"Downloading {len(sources['files'])} files (those already there are only checked)"
+    )
     download(downloads, sources["files"])
     # The folder only gets its name once everything in it is ready.
     part = out.with_name(out.name + ".part")
@@ -424,27 +472,40 @@ def build(downloads: Path, out: Path) -> None:
         for count, name in enumerate(jobs, 1):
             print(f"[{count}/{len(names)}] {name}", flush=True)
 
-    rows, credits = [], []
+    rows, credits = {"index": [], "rooms": []}, []
     for name, item in CATALOG["objects"].items():
         credit = sources["credits"][item["from"]]
         fields = {"id": name, "class": item["class"], "mass_kg": item["mass_kg"]}
-        texts = ", ".join(f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in fields.items())
-        origin = ", ".join(f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in credit.items())
-        rows.append(f"        ({texts}, place: {item['place']}, {origin}),\n")
-        credits.append(f"{name}: {credit['credit']}, {credit['license']}, {credit['source']}\n")
+        texts = ", ".join(
+            f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in fields.items()
+        )
+        origin = ", ".join(
+            f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in credit.items()
+        )
+        rows[item.get("index", "index")].append(
+            f"        ({texts}, place: {item['place']}, {origin}),\n"
+        )
+        credits.append(
+            f"{name}: {credit['credit']}, {credit['license']}, {credit['source']}\n"
+        )
     floors = []
     for name, side in CATALOG["floors"].items():
         picture = Image.open(downloads / "floors" / f"{name}.jpg").convert("RGB")
-        picture.resize((TEXTURE_SIDE, TEXTURE_SIDE)).save(part / f"{name}.jpg", quality=88)
+        picture.resize((TEXTURE_SIDE, TEXTURE_SIDE)).save(
+            part / f"{name}.jpg", quality=88
+        )
         floors.append(f'("{name}.jpg", {side})')
         credits.append(f"{name}: Poly Haven, CC0-1.0, https://polyhaven.com/a/{name}\n")
-    index = f"(\n    objects: [\n{''.join(rows)}    ],\n    floors: [{', '.join(floors)}],\n)\n"
+    index = f"(\n    objects: [\n{''.join(rows['index'])}    ],\n    floors: [{', '.join(floors)}],\n)\n"
     (part / "index.ron").write_text(index)
+    (part / "rooms.ron").write_text(
+        f"(\n    objects: [\n{''.join(rows['rooms'])}    ],\n)\n"
+    )
     note = "The originals were simplified and their textures resized.\n\n"
     (part / "CREDITS.txt").write_text(note + "".join(credits))
     shutil.rmtree(out, ignore_errors=True)
     part.rename(out)
-    print(f"{len(rows)} objects in {out}")
+    print(f"{len(CATALOG['objects'])} objects in {out}")
 
 
 if __name__ == "__main__":
