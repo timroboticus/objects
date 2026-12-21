@@ -341,6 +341,9 @@ pub fn anchored(interior: &Interior, i: usize) -> bool {
     let Some(built) = f.built() else {
         return true;
     };
+    if f.name == "bench" {
+        return true;
+    }
     let opens = !built.moving.is_empty();
     let storage = opens || built.surfaces.iter().any(|s| s.name != "top");
     kitchen || !storage || f.height_m > 0.69 || (opens && !interior.free_storage)

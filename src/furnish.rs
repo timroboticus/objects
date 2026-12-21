@@ -3003,7 +3003,7 @@ impl<'a> Maker<'a> {
                     misses = 0;
                     continue;
                 }
-                for try_ in 0..80 {
+                for try_ in 0..40 {
                     let tipped = self.rng.random_bool(f64::from(mess.tipped));
                     let lying = if tipped {
                         Lying::Tipped
@@ -3286,7 +3286,7 @@ impl<'a> Maker<'a> {
         ) else {
             return Some(());
         };
-        for _ in 0..80 {
+        for _ in 0..40 {
             let lies = weighted(self.rng, &mess.lies).clone();
             let yaw = self.rng.random_range(0.0..TAU);
             let Some((at, on, how)) = self.garment_spot(&lies, size) else {
@@ -3304,10 +3304,9 @@ impl<'a> Maker<'a> {
                     && !self.room.furniture[i].is_mat()
                     && self.room.furniture[i].rect.meets(&rect, CLOTH_SPREAD_M)
             });
-            // Nor, if heavy (a blanket, a towel), over the edge of a rug, where it never comes to rest.
+            // Nor over the edge of a rug, where it never comes to rest.
             let spread = rect.grown(CLOTH_SPREAD_M);
             let over_edge = floor
-                && mass >= 0.4
                 && self.room.furniture.iter().any(|f| {
                     f.is_mat()
                         && f.rect.meets(&spread, 0.0)
