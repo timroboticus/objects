@@ -344,16 +344,15 @@ impl Cabinet {
         let back_z = -d / 2.0;
         let mid_z = back_z + depth / 2.0;
         let bottom = self.plinth_m;
+        // On a plinth the sides go down to the floor and stand on it with the kick board; on legs
+        // they end above.
+        let foot = if self.legs { bottom } else { 0.0 };
         for side in [-1.0, 1.0] {
-            let center = Vec3::new(
-                side * (w / 2.0 - t / 2.0),
-                bottom + (h - bottom) / 2.0,
-                mid_z,
-            );
+            let center = Vec3::new(side * (w / 2.0 - t / 2.0), foot + (h - foot) / 2.0, mid_z);
             panels.push(Panel::new(
                 "side",
                 center,
-                Vec3::new(t, h - bottom, depth),
+                Vec3::new(t, h - foot, depth),
                 Stuff::Chipboard,
                 body,
             ));
@@ -883,7 +882,8 @@ pub fn tub(size: Vec3, stuff: Stuff, color: Color, lid: bool) -> Built {
             origin: Vec3::new(0.0, wall_h, -size.z / 2.0),
             panels: vec![lid_panel],
             handle: Vec3::new(0.0, BOARD_M, size.z),
-            limits: (0.0, 95f32.to_radians()),
+            // Short of upright, so that open it doesn't lean on the wall behind and rattle there.
+            limits: (0.0, 85f32.to_radians()),
             friction: holding,
             damping: 0.5,
             force_n: 2.0 * holding / size.z,
@@ -1188,5 +1188,44 @@ mod tests {
                 part.name
             );
         }
+    }
+
+    #[test]
+    fn a_free_cabinet_on_a_plinth_stands_level_and_rests() {
+        let cabinet = Cabinet {
+            size: Vec3::new(1.2, 0.45, 0.45),
+            plinth_m: 0.05,
+            legs: false,
+            rows: vec![(Row::Drawers(2), 1.0)],
+            color: Color::WHITE,
+            front_color: Color::WHITE,
+            fittings: Fittings::default(),
+            fixed_fronts: false,
+            top_surface: true,
+            back: true,
+        }
+        .build();
+        let mut app = headless_app(0);
+        let floor = GeomDef::new(
+            "floor",
+            Shape::Box(Vec3::new(4.0, 0.1, 4.0)),
+            0.0,
+            Stuff::Oak.spec(),
+        );
+        app.world_mut()
+            .spawn((StaticGeom(floor), Transform::from_xyz(0.0, -0.05, 0.0)));
+        let pose = Transform::from_xyz(0.0, 0.001, 0.0);
+        let tree = app
+            .world_mut()
+            .spawn(BodyTree(cabinet.body("cabinet", pose, true, &[])))
+            .id();
+        app.finish();
+        app.cleanup();
+        for _ in 0..120 {
+            app.update();
+        }
+        let turned = app.world().get::<Transform>(tree).unwrap().rotation;
+        assert!(turned.angle_between(Quat::IDENTITY) < 0.01, "{turned}");
+        assert!(app.world().resource::<Physics>().asleep(tree));
     }
 }

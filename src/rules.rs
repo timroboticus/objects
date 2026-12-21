@@ -861,7 +861,8 @@ impl<'a> Checks<'a> {
             }
             for (j, u) in room.things.iter().enumerate().take(k) {
                 let same = t.on == u.on || (on_floor(t.on) && on_floor(u.on));
-                if same && t.rect.meets(&u.rect, -0.003) {
+                let piled = room.pile_of(k) == room.pile_of(j);
+                if same && !piled && t.rect.meets(&u.rect, -0.003) {
                     add("M4", format!("{} {k} and {} {j} overlap", t.item, u.item));
                 }
             }
@@ -1005,7 +1006,7 @@ impl<'a> Checks<'a> {
         if !home.reachable {
             add("M5", format!("{what}'s home {} is out of reach", home.name));
         }
-        if size.max_element() >= 2.0 * home.half.length() - 0.02 + 1e-4 {
+        if !home.takes(size) {
             add("M5", format!("{what} doesn't fit in {}", home.name));
         }
     }

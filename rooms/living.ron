@@ -30,7 +30,7 @@
             place: FrontOf(of: "sofa", gap: (0.36, 0.45)),
         ),
         (name: "side table", p: 0.5, homes: ["side table"], looks: [(1.0, Object(["side_table", "side_table_tall"]))], place: Beside(of: "sofa", gap: (0.03, 0.12))),
-        (name: "rug", p: 0.7, with: ["coffee table"], looks: [(1.0, Mat(sizes: [(1.6, 2.3), (2.0, 3.0), (2.4, 3.0)], thick: (0.005, 0.01)))], place: Under(of: "coffee table")),
+        (name: "rug", p: 0.7, with: ["coffee table"], looks: [(1.0, Mat(sizes: [(1.6, 2.3), (1.7, 2.4), (2.0, 2.9), (2.4, 3.0)], thick: (0.005, 0.01)))], place: Under(of: "coffee table")),
         (name: "armchair", p: 0.6, n: (1, 2), homes: ["armchair"], looks: [(1.0, Object(["armchair", "green_chair", "lounge_chair"]))], place: Wall),
         (
             name: "bookcase", p: 0.7, n: (1, 2), wall: true, homes: ["bookshelf"],

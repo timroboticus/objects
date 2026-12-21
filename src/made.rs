@@ -86,6 +86,7 @@ impl Shapes {
             .iter()
             .map(|t| t.vertices.map(|v| self.vertices[v as usize].position));
         let top = Top::of(corners.collect::<Vec<_>>().into_iter());
+        let balance = crate::load::Balance::of(&self.hulls);
         let mesh = MeshAsset::new(self.vertices, self.triangles, self.surfaces, self.hulls)
             .expect("made of closed prisms");
         Object {
@@ -100,6 +101,7 @@ impl Shapes {
             },
             mesh: Arc::new(mesh),
             top: Arc::new(top),
+            balance: Arc::new(balance),
         }
     }
 }

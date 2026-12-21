@@ -20,8 +20,10 @@ Everything other modules and users may rely on. If it's not listed here, it's in
 - `Objects::load(folder)`: reads the prepared folder (about a second; share it between worlds).
   `default_folder()` is `$ROBOTS_OBJECTS`, or else a folder in the user's cache. `classes()` lists
   the kinds.
-- `Object { spec, mesh }`, with `spec.id`, `class`, `mass_kg`, `place`, `source`, `credit`, `license`,
-  and `size()`.
+- `Object { spec, mesh, balance }`, with `spec.id`, `class`, `mass_kg`, `place`, `source`, `credit`,
+  `license`, and `size()`. `balance.stands(turn)` says whether it stays standing turned so (its centre
+  of mass at least a tenth of its height inside what it stands on). Small solid things (under 0.2 m,
+  not hollow like cups and bowls) collide as one convex piece.
 - `RoomLayout::generate(seed, &RoomConfig, &objects)`: a room with furniture along the walls, perhaps a
   dining table, things on the floor, light, and always a way from the robot's `start` to the `target`.
   `spawn` puts it in a world. `distance_to_target(point)` is the distance to the nearest one.
@@ -47,6 +49,9 @@ Everything other modules and users may rely on. If it's not listed here, it's in
 - `presence(&recipe, &[&Interior]) -> Vec<Presence { name, mess, wanted, placed }>`: how often rooms
   hold each piece (share of rooms) and each mess item (per room) against the recipe; it should be at
   least 0.7 of it (`Presence::ok`).
+- Mess items may say `stacks: Some((p, most))`: with chance `p` one goes on top of a same item on a
+  surface, at most `most` high, smaller on bigger (plates, bowls). `Thing::stacked_on` and
+  `Interior::pile_of(thing)` tell the pile.
 - Recipe items may say `or:` (a second place, such as a pedestal beside the desk when it doesn't fit
   under it) and `hung_m:` (on the wall with its bottom this high, such as a mirror). A piece placed
   `Facing` another is placed with it as a pair; a recipe may set `max_mean_g_m2` (rule M8).
@@ -59,9 +64,9 @@ Everything other modules and users may rely on. If it's not listed here, it's in
   `catch_n` (magnet catches, the fridge's seal) becomes an engine `Catch` that holds it shut until
   pulled harder. Kitchen units and storage over 0.69 m (chests, wardrobes, shelves) are fixed, as if
   anchored to the wall as ASTM F2057 advises; low open storage (shoe racks) stands free, and so does
-  low storage with drawers or doors (bedside tables, TV benches, pedestals) with
-  `FurnishConfig::free_storage` (off: it halves the simulation's speed); what stands on a free piece
-  is free too (`anchored(&interior, i)`). Tables, beds and benches are fixed. Drawer boxes have 3 mm hardboard bottoms and 8 mm backs; their runners' friction
+  low storage with drawers or doors (bedside tables, TV benches, pedestals) unless
+  `FurnishConfig::free_storage` is off; a free piece starts with its drawers and lids at most 0.4
+  open, so that it doesn't tip; what stands on a free piece is free too (`anchored(&interior, i)`). Tables, beds and benches are fixed. Drawer boxes have 3 mm hardboard bottoms and 8 mm backs; their runners' friction
   is fixed, not growing with the load. Room doors are unlatched leaves on a hinge. `Cabinet`, `Row`,
   `Fittings` build your own.
 - Dirt: `Interior::dirt` is a list of `Scatter { kind, count, low, high, kg, zone, .. }` in 10 cm

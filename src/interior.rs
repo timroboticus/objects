@@ -475,6 +475,21 @@ pub struct Home {
     pub reachable: bool,
 }
 
+impl Home {
+    /// Whether a thing of this size goes through its opening. A long thing stands in a container,
+    /// such as an umbrella in its stand; what goes to the kitchen is put down beside the tray.
+    pub fn takes(&self, size: Vec3) -> bool {
+        let mut sides = size.to_array();
+        sides.sort_by(f32::total_cmp);
+        let across = if self.volume_m3.is_some() {
+            sides[1]
+        } else {
+            sides[2]
+        };
+        self.name == "to the kitchen" || across < 2.0 * self.half.length() - 0.02
+    }
+}
+
 /// How a thing lies.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lying {
@@ -499,6 +514,18 @@ pub struct Thing {
     pub belongs: usize,
     /// Out of place, for the robot to tidy up.
     pub mess: bool,
+    /// In [`Interior::things`]: the one it lies on, in a pile.
+    pub stacked_on: Option<usize>,
+}
+
+impl Interior {
+    /// The bottom of the pile that a thing is in, or the thing itself.
+    pub fn pile_of(&self, mut thing: usize) -> usize {
+        while let Some(below) = self.things[thing].stacked_on {
+            thing = below;
+        }
+        thing
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]

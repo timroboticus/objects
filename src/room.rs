@@ -579,7 +579,8 @@ mod tests {
             texture: None,
             roughness: None,
         };
-        let hull = (0..8).map(corner).collect();
+        let hull: Vec<Vec3> = (0..8).map(corner).collect();
+        let balance = crate::load::Balance::of(std::slice::from_ref(&hull));
         let mesh = MeshAsset::new(vertices, triangles, vec![surface], vec![hull]).unwrap();
         Object {
             spec: Spec {
@@ -593,6 +594,7 @@ mod tests {
             },
             top: Arc::new(crate::load::Top::of(std::iter::empty())),
             mesh: Arc::new(mesh),
+            balance: Arc::new(balance),
         }
     }
 

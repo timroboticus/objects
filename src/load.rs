@@ -50,6 +50,105 @@ pub struct Object {
     pub mesh: Arc<MeshAsset>,
     /// How high it is, seen from above.
     pub top: Arc<Top>,
+    pub balance: Arc<Balance>,
+}
+
+/// Where the weight of an object is and what it can stand on: from its convex pieces, of even
+/// density.
+#[derive(Clone, Debug)]
+pub struct Balance {
+    pub center_of_mass: Vec3,
+    corners: Vec<Vec3>,
+}
+
+impl Balance {
+    pub fn of(hulls: &[Vec<Vec3>]) -> Self {
+        let (mut sum, mut weight) = (Vec3::ZERO, 0.0);
+        for hull in hulls {
+            let low = hull.iter().copied().fold(Vec3::INFINITY, Vec3::min);
+            let high = hull.iter().copied().fold(Vec3::NEG_INFINITY, Vec3::max);
+            let volume = (high - low).element_product().max(1e-12);
+            let middle = hull.iter().copied().sum::<Vec3>() / hull.len() as f32;
+            sum += middle * volume;
+            weight += volume;
+        }
+        Self {
+            center_of_mass: sum / weight.max(1e-12),
+            corners: hulls.concat(),
+        }
+    }
+
+    /// Whether, turned so, it stays at rest on a flat surface: its center of mass is over what it
+    /// stands on, or a ball's or a cylinder's is right over where it touches.
+    pub fn stands(&self, turn: Quat) -> bool {
+        let turned: Vec<Vec3> = self.corners.iter().map(|&c| turn * c).collect();
+        let low = turned.iter().map(|c| c.y).fold(f32::INFINITY, f32::min);
+        let high = turned.iter().map(|c| c.y).fold(f32::NEG_INFINITY, f32::max);
+        // A sole or a base that isn't quite flat rocks onto what is within this of its bottom.
+        let flat = 0.006 + 0.02 * (high - low);
+        let feet: Vec<Vec2> = turned
+            .iter()
+            .filter(|c| c.y < low + flat)
+            .map(|c| c.xz())
+            .collect();
+        let outline = convex_outline(feet);
+        let center = turn * self.center_of_mass;
+        // Leaned 6° it still comes back, as a thin book on its edge on a bed does not.
+        inside(&outline, center.xz()) >= 0.1 * (center.y - low) - 0.003
+    }
+}
+
+/// How far a point is inside a counter-clockwise outline; less than 0 outside, and for an outline of
+/// one or two points, minus its distance to them.
+fn inside(outline: &[Vec2], at: Vec2) -> f32 {
+    let to_segment = |a: Vec2, b: Vec2| {
+        let t = ((at - a).dot(b - a) / (b - a).length_squared().max(1e-12)).clamp(0.0, 1.0);
+        at.distance(a + (b - a) * t)
+    };
+    match outline {
+        [] => f32::NEG_INFINITY,
+        [a] => -at.distance(*a),
+        [a, b] => -to_segment(*a, *b),
+        _ => {
+            let edges = (0..outline.len()).map(|i| (outline[i], outline[(i + 1) % outline.len()]));
+            let into = edges
+                .clone()
+                .map(|(a, b)| (b - a).perp_dot(at - a) / (b - a).length().max(1e-9))
+                .fold(f32::INFINITY, f32::min);
+            if into >= 0.0 {
+                into
+            } else {
+                -edges
+                    .map(|(a, b)| to_segment(a, b))
+                    .fold(f32::INFINITY, f32::min)
+            }
+        }
+    }
+}
+
+/// Andrew's monotone chain, counter-clockwise.
+fn convex_outline(mut points: Vec<Vec2>) -> Vec<Vec2> {
+    points.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
+    points.dedup();
+    if points.len() < 3 {
+        return points;
+    }
+    let half = |points: &mut dyn Iterator<Item = Vec2>| {
+        let mut chain: Vec<Vec2> = Vec::new();
+        for p in points {
+            while let [.., a, b] = chain[..]
+                && (b - a).perp_dot(p - a) <= 0.0
+            {
+                chain.pop();
+            }
+            chain.push(p);
+        }
+        chain.pop();
+        chain
+    };
+    let mut hull = half(&mut points.iter().copied());
+    hull.extend(half(&mut points.iter().rev().copied()));
+    hull
 }
 
 /// The height of the highest surface of an object over a grid on the floor, in its own frame.
@@ -169,9 +268,15 @@ impl Objects {
         let index: Index = ron::from_str(&index).map_err(|e| format!("index.ron: {e}"))?;
         let object = |spec: Spec| {
             let file = format!("{}.glb", spec.id);
-            let (mesh, top) = mesh(&read(&file)?).map_err(|e| format!("{file}: {e}"))?;
-            let (mesh, top) = (Arc::new(mesh), Arc::new(top));
-            Ok::<_, String>(Object { spec, mesh, top })
+            let (mesh, top, balance) =
+                mesh(&read(&file)?, &spec).map_err(|e| format!("{file}: {e}"))?;
+            let (mesh, top, balance) = (Arc::new(mesh), Arc::new(top), Arc::new(balance));
+            Ok::<_, String>(Object {
+                spec,
+                mesh,
+                top,
+                balance,
+            })
         };
         let more = match std::fs::read_to_string(folder.join("rooms.ron")) {
             Ok(text) => {
@@ -222,8 +327,28 @@ fn texture(file: &[u8]) -> Result<Arc<Texture>, String> {
     Texture::new(picture.into_rgba8().into_raw()).map(Arc::new)
 }
 
+/// Things that hold others, whose hollow matters.
+const HOLLOW: [&str; 12] = [
+    "cup",
+    "bowl",
+    "vase",
+    "plate",
+    "wine glass",
+    "waste basket",
+    "toy bin",
+    "frying pan",
+    "pot",
+    "basket",
+    "teapot",
+    "dustpan",
+];
+
+/// Small solid things collide as one convex piece: a toy of thirty pieces costs some thirty
+/// times as much to simulate while it moves, for a shape that a hand can't tell apart.
+const ONE_PIECE_M: f32 = 0.2;
+
 /// The first mesh of a .glb is what it looks like, the second its convex pieces.
-fn mesh(file: &[u8]) -> Result<(MeshAsset, Top), String> {
+fn mesh(file: &[u8], spec: &Spec) -> Result<(MeshAsset, Top, Balance), String> {
     let file = gltf::Gltf::from_slice(file).map_err(|e| e.to_string())?;
     let data = file.blob.as_deref().ok_or("has no data")?;
     let buffer = |_: gltf::Buffer| Some(data);
@@ -273,14 +398,65 @@ fn mesh(file: &[u8]) -> Result<(MeshAsset, Top), String> {
         let corners = indices.as_chunks::<3>().0.iter();
         triangles.extend(corners.map(|&vertices| Triangle { vertices, surface }));
     }
-    let hulls = pieces
+    let hulls: Vec<Vec<Vec3>> = pieces
         .primitives()
         .filter_map(|p| p.reader(buffer).read_positions())
         .map(|corners| corners.map(Vec3::from).collect())
         .collect();
+    let balance = Balance::of(&hulls);
+    let low = hulls
+        .iter()
+        .flatten()
+        .copied()
+        .fold(Vec3::INFINITY, Vec3::min);
+    let high = hulls
+        .iter()
+        .flatten()
+        .copied()
+        .fold(Vec3::NEG_INFINITY, Vec3::max);
+    let small = (high - low).max_element() < ONE_PIECE_M;
+    let hulls = if spec.place == Place::Thing && small && !HOLLOW.contains(&spec.class.as_str()) {
+        vec![hulls.concat()]
+    } else {
+        hulls
+    };
     let corners = triangles
         .iter()
         .map(|t: &Triangle| t.vertices.map(|v| vertices[v as usize].position));
     let top = Top::of(corners);
-    Ok((MeshAsset::new(vertices, triangles, surfaces, hulls)?, top))
+    Ok((
+        MeshAsset::new(vertices, triangles, surfaces, hulls)?,
+        top,
+        balance,
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tall_box_stands_and_a_tilted_one_falls() {
+        let corners = (0..8)
+            .map(|i| {
+                Vec3::new(
+                    (i & 1) as f32 * 0.1,
+                    (i >> 1 & 1) as f32 * 0.3,
+                    (i >> 2) as f32 * 0.1,
+                )
+            })
+            .collect();
+        let balance = Balance::of(&[corners]);
+        assert!(balance.stands(Quat::IDENTITY));
+        assert!(balance.stands(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)));
+        assert!(!balance.stands(Quat::from_rotation_x(0.6)));
+        let ball: Vec<Vec3> = (0..200)
+            .map(|i| {
+                let (a, b) = (i as f32 * 2.4, (i as f32 / 100.0) - 1.0);
+                let r = (1.0 - b * b).sqrt();
+                Vec3::new(r * a.cos(), b, r * a.sin()) * 0.1
+            })
+            .collect();
+        assert!(Balance::of(&[ball]).stands(Quat::IDENTITY));
+    }
 }

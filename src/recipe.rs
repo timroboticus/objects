@@ -275,6 +275,9 @@ pub struct Mess {
     /// Shoes: as pairs that are split, the second up to this far from the first.
     #[serde(default)]
     pub pairs: Option<f32>,
+    /// Plates: the chance that one goes on a pile of its kind on a surface, and the most in a pile.
+    #[serde(default)]
+    pub stacks: Option<(f32, u8)>,
 }
 
 /// Where a thing lies.

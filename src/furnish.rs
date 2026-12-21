@@ -46,7 +46,7 @@ pub struct FurnishConfig {
     /// Rooms to try before giving up.
     pub tries: usize,
     /// Low storage with drawers or doors (bedside tables, TV benches, pedestals) stands free
-    /// instead of fixed. Off by default: free, they halve the simulation's speed.
+    /// instead of fixed (the default).
     pub free_storage: bool,
 }
 
@@ -67,7 +67,7 @@ impl Default for FurnishConfig {
                 ..default()
             },
             tries: 600,
-            free_storage: false,
+            free_storage: true,
         }
     }
 }
@@ -735,8 +735,10 @@ impl<'a> Maker<'a> {
             let mats = self.room.furniture.iter().enumerate();
             let mut others = mats.filter(|(i, f)| !allowed.contains(i) && f.is_mat());
             let sweeps = self.room.doors.iter().filter_map(|d| d.sweep(walls));
+            // A door's leaf clears a rug of up to 10 mm (D2).
+            let thin = height <= 0.010 + 1e-6;
             return !others.any(|(_, f)| f.rect.meets(rect, 0.0))
-                && sweeps.clone().all(|s| !s.meets(rect));
+                && (thin || sweeps.clone().all(|s| !s.meets(rect)));
         }
         let robot = 2.0 * self.config.robot_radius_m + 0.05;
         // Either touching or with room for the robot between (P5), unless one stands on legs
@@ -1900,13 +1902,21 @@ impl<'a> Maker<'a> {
                     0.0,
                     sofa.half.y - self.rng.random_range(0.15..0.3),
                 ));
-                let far = (table.at - back).dot(front) + table.half.y.max(table.half.x);
+                let reach = table.half.x * turn(table.yaw, Vec2::X).dot(front).abs()
+                    + table.half.y * turn(table.yaw, Vec2::Y).dot(front).abs();
+                let far = (table.at - back).dot(front) + reach;
                 let (long, short) = (size.x.max(size.z), size.x.min(size.z));
                 if short < far + 0.15 || long < sofa.half.x * 2.0 {
                     return None;
                 }
                 let at = back + front * short / 2.0;
-                let at = at + along * (table.at - at).dot(along);
+                // Centred on the table, or shifted along, still past it (F5).
+                let wide = table.half.x * turn(table.yaw, Vec2::X).dot(along).abs()
+                    + table.half.y * turn(table.yaw, Vec2::Y).dot(along).abs();
+                let room = (long / 2.0 - wide - 0.15).max(0.0);
+                let shift =
+                    self.rng.random_range(-room..=room) * self.rng.random_range(0..2) as f32;
+                let at = at + along * ((table.at - at).dot(along) + shift);
                 Rect::new(at, sofa.yaw, Vec2::new(long, short) / 2.0)
             }
             Spot::Under { .. } => {
@@ -2360,7 +2370,13 @@ impl<'a> Maker<'a> {
                     }
                     let container = matches!(
                         name.as_str(),
-                        "toy box" | "laundry basket" | "toy bin" | "sink" | "dishwasher" | "drawer"
+                        "toy box"
+                            | "laundry basket"
+                            | "toy bin"
+                            | "sink"
+                            | "dishwasher"
+                            | "drawer"
+                            | "umbrella stand"
                     );
                     let opening = if container {
                         at.y + surface.clear_m.min(0.6)
@@ -2488,6 +2504,12 @@ impl<'a> Maker<'a> {
                     .to_radians()
                     .min(part.limits.1),
                 Motion::Hinge { .. } => part.limits.1 * 0.97,
+            };
+            // Free standing, a piece left wide open would tip and rock on its front edge for good.
+            let by = if crate::show::anchored(&self.room, i) {
+                by
+            } else {
+                by.min(part.limits.1 * 0.4)
             };
             self.room.open.push(Opened {
                 furniture: Some(i),
@@ -2627,6 +2649,8 @@ impl<'a> Maker<'a> {
         let rect = footprint(self.objects, object, &pose);
         let floor = |s: &Support| matches!(s, Support::Floor | Support::Rug(_));
         let same = |t: &Support| *t == on || (floor(&on) && floor(t));
+        // Pieces that stand on the same furniture, such as a TV on its bench.
+        let standing = |g: &Furniture| matches!(on, Support::Furniture(f, _) if g.partner == Some(f) && g.base_m > 0.0);
         let clash = self
             .room
             .things
@@ -2636,7 +2660,12 @@ impl<'a> Maker<'a> {
                 .room
                 .garments
                 .iter()
-                .any(|g| same(&g.on) && g.rect.meets(&rect, 0.005));
+                .any(|g| same(&g.on) && g.rect.meets(&rect, CLOTH_SPREAD_M))
+            || self
+                .room
+                .furniture
+                .iter()
+                .any(|g| standing(g) && g.rect.meets(&rect, 0.01));
         (!clash).then(|| Thing {
             object,
             item: item.into(),
@@ -2646,6 +2675,62 @@ impl<'a> Maker<'a> {
             rect,
             belongs,
             mess,
+            stacked_on: None,
+        })
+    }
+
+    /// A pile: the thing on top of one of its kind on a surface, if one is there with room above.
+    fn on_pile(&mut self, object: usize, item: &str, most: u8, home: usize) -> Option<Thing> {
+        let things = &self.room.things;
+        let tops: Vec<usize> = (0..things.len())
+            .filter(|&t| {
+                things[t].item == item
+                    && things[t].lying == Lying::Upright
+                    && matches!(things[t].on, Support::Furniture(_, s) if s != usize::MAX)
+                    && things.iter().all(|u| u.stacked_on != Some(t))
+            })
+            .collect();
+        let &top = tops.choose(self.rng)?;
+        let below = self.room.things[top].clone();
+        let mut height = 1;
+        let mut t = top;
+        while let Some(b) = self.room.things[t].stacked_on {
+            height += 1;
+            t = b;
+        }
+        let size = self.objects.all[object].size();
+        let under = self.objects.all[below.object].size();
+        if height >= most as usize || size.xz().max_element() > under.xz().max_element() + 0.01 {
+            return None;
+        }
+        let Support::Furniture(f, s) = below.on else {
+            return None;
+        };
+        let surface = self.room.furniture[f].surfaces[s].clone();
+        let yaw = self.rng.random_range(0.0..TAU);
+        let (_, _, below_high) = turned_bounds(self.objects, below.object, below.lying, 0.0);
+        let (rotation, low, high) = turned_bounds(self.objects, object, Lying::Upright, yaw);
+        let bottom = below.pose.translation.y + below_high.y;
+        let surface_y = self.room.furniture[f].base_m + surface.at.y;
+        if bottom + high.y - low.y > surface_y + surface.clear_m {
+            return None;
+        }
+        let turned = Quat::from_rotation_y(yaw) * rotation;
+        let (lo, hi) = self.objects.all[object].mesh.bounds();
+        let middle = turned * ((lo + hi) / 2.0);
+        let at = below.rect.at - middle.xz();
+        let pose = Transform::from_xyz(at.x, bottom - low.y + 0.002, at.y).with_rotation(turned);
+        let rect = footprint(self.objects, object, &pose);
+        Some(Thing {
+            object,
+            item: item.into(),
+            pose,
+            on: below.on,
+            lying: Lying::Upright,
+            rect,
+            belongs: home,
+            mess: true,
+            stacked_on: Some(top),
         })
     }
 
@@ -2660,7 +2745,7 @@ impl<'a> Maker<'a> {
             }
             for h in found {
                 let home = &self.room.homes[h];
-                if size.max_element() >= 2.0 * home.half.length() - 0.02 {
+                if !home.takes(size) {
                     continue;
                 }
                 if let Some(capacity) = home.volume_m3 {
@@ -2905,10 +2990,19 @@ impl<'a> Maker<'a> {
                 let object = self.objects.find(mess.things.choose(self.rng)?)?;
                 let size = self.objects.all[object].size();
                 // Homes full: fewer of them.
-                let Some(home) = self.home_for(&mess.homes, size, size.element_product()) else {
+                let stowed = stowed_volume(self.objects, object);
+                let Some(home) = self.home_for(&mess.homes, size, stowed) else {
                     break;
                 };
                 let mut done = false;
+                if let Some((p, most)) = mess.stacks
+                    && self.rng.random_bool(f64::from(p))
+                    && let Some(thing) = self.on_pile(object, &mess.item, most, home)
+                {
+                    self.room.things.push(thing);
+                    misses = 0;
+                    continue;
+                }
                 for try_ in 0..40 {
                     let tipped = self.rng.random_bool(f64::from(mess.tipped));
                     let lying = if tipped {
@@ -2916,6 +3010,8 @@ impl<'a> Maker<'a> {
                     } else {
                         Lying::Upright
                     };
+                    // Things that would fall over lie the other way.
+                    let lying = steady(self.objects, object, lying);
                     let lies = weighted(self.rng, &mess.lies).clone();
                     let mut near = None;
                     if try_ == 20 {
@@ -2989,7 +3085,13 @@ impl<'a> Maker<'a> {
     /// A thing or two knocked over in a very messy room.
     fn knock_over(&mut self) {
         let upright: Vec<usize> = (0..self.room.things.len())
-            .filter(|&t| self.room.things[t].mess && self.room.things[t].lying == Lying::Upright)
+            .filter(|&t| {
+                let things = &self.room.things;
+                things[t].mess
+                    && things[t].lying == Lying::Upright
+                    && things[t].stacked_on.is_none()
+                    && things.iter().all(|u| u.stacked_on != Some(t))
+            })
             .collect();
         for _ in 0..self.rng.random_range(1..=2) {
             let Some(&t) = upright.choose(self.rng) else {
@@ -3195,6 +3297,24 @@ impl<'a> Maker<'a> {
             if floor && !self.floor_ok(&rect, 0.15) {
                 continue;
             }
+            let free = |i: usize| !crate::show::anchored(&self.room, i);
+            let on_free = (0..self.room.furniture.len()).any(|i| {
+                free(i)
+                    && !matches!(on, Support::Furniture(f, _) if f == i)
+                    && !self.room.furniture[i].is_mat()
+                    && self.room.furniture[i].rect.meets(&rect, CLOTH_SPREAD_M)
+            });
+            // Nor over the edge of a rug, where it never comes to rest.
+            let spread = rect.grown(CLOTH_SPREAD_M);
+            let over_edge = floor
+                && self.room.furniture.iter().any(|f| {
+                    f.is_mat()
+                        && f.rect.meets(&spread, 0.0)
+                        && !spread.corners().iter().all(|&c| f.rect.contains(c))
+                });
+            if on_free || over_edge {
+                continue;
+            }
             if let Support::Furniture(f, s) = on
                 && s != usize::MAX
                 && !surface_holds(&self.room.furniture[f], s, &rect, 0.0)
@@ -3207,7 +3327,7 @@ impl<'a> Maker<'a> {
                 .room
                 .things
                 .iter()
-                .any(|t| same(&t.on) && t.rect.meets(&rect, 0.01))
+                .any(|t| same(&t.on) && t.rect.meets(&rect, CLOTH_SPREAD_M))
                 || self
                     .room
                     .garments
@@ -3602,12 +3722,19 @@ fn home_surface(name: &str, surface: &Surface) -> bool {
     }
 }
 
+/// Plates stack and bowls nest: each takes some 40 % of its box in a pile.
+pub fn stowed_volume(objects: &Objects, object: usize) -> f32 {
+    let o = &objects.all[object];
+    let nests = matches!(o.spec.class.as_str(), "plate" | "bowl");
+    o.size().element_product() * if nests { 0.4 } else { 1.0 }
+}
+
 /// Volume of what belongs in a home.
 pub fn used_volume(room: &Interior, objects: &Objects, home: usize) -> f32 {
     let things = room.things.iter().filter(|t| t.belongs == home);
     let garments = room.garments.iter().filter(|g| g.belongs == home);
     things
-        .map(|t| objects.all[t.object].size().element_product())
+        .map(|t| stowed_volume(objects, t.object))
         .sum::<f32>()
         + garments.map(|g| garment_volume(g.kind)).sum::<f32>()
 }
@@ -3637,6 +3764,9 @@ pub fn mess_range(level: u8, (low, high): (u8, u8)) -> (usize, usize) {
 }
 
 /// Footprint of a heap of cloth, and its mass.
+/// A crumpled garment spreads past its footprint; cloth that lies on a thing never comes to rest.
+const CLOTH_SPREAD_M: f32 = 0.12;
+
 pub fn garment_size(kind: GarmentKind) -> (Vec2, f32) {
     // Masses are the engine's cloth: its cut times its fabric's weight (see `show::cloth_of`).
     match kind {
@@ -3664,15 +3794,35 @@ pub fn turned_bounds(
     yaw: f32,
 ) -> (Quat, Vec3, Vec3) {
     let (low, high) = objects.all[object].mesh.bounds();
-    let size = high - low;
-    let tilt = match lying {
+    let tilt = tilt(objects, object, lying);
+    let (lo, hi) = turned_box(low, high, Quat::from_rotation_y(yaw) * tilt);
+    (tilt, lo, hi)
+}
+
+fn tilt(objects: &Objects, object: usize, lying: Lying) -> Quat {
+    let size = objects.all[object].size();
+    match lying {
         Lying::Upright => Quat::IDENTITY,
         // On its side, about its longer flat axis.
         Lying::Tipped | Lying::Flat if size.x >= size.z => Quat::from_rotation_x(FRAC_PI_2),
         Lying::Tipped | Lying::Flat => Quat::from_rotation_z(FRAC_PI_2),
+    }
+}
+
+/// So, or the other way if it would fall over so and not that way.
+fn steady(objects: &Objects, object: usize, lying: Lying) -> Lying {
+    let other = if lying == Lying::Upright {
+        Lying::Tipped
+    } else {
+        Lying::Upright
     };
-    let (lo, hi) = turned_box(low, high, Quat::from_rotation_y(yaw) * tilt);
-    (tilt, lo, hi)
+    let stands = |l| objects.all[object].balance.stands(tilt(objects, object, l));
+    match (stands(lying), stands(other)) {
+        (false, true) => other,
+        // Standing neither way, it lies down, where it soon comes to rest.
+        (false, false) => Lying::Tipped,
+        _ => lying,
+    }
 }
 
 fn turned_box(low: Vec3, high: Vec3, rotation: Quat) -> (Vec3, Vec3) {

@@ -19,7 +19,7 @@ pub use interior::{
     Look, Lying, Opened, Reach, Rect, Scatter, Support, Surface, Sweep, Thing, Wall, Window,
 };
 pub use inventory::{Entry, Listed, Patch};
-pub use load::{Object, Objects, Place, default_folder};
+pub use load::{Balance, Object, Objects, Place, default_folder};
 pub use recipe::{ROOM_TYPES, Recipe};
 pub use room::{Piece, RoomConfig, RoomLayout};
 pub use rules::{Presence, RULES, Violation, check, presence};
