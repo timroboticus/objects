@@ -48,6 +48,9 @@ pub struct FurnishConfig {
     /// Low storage with drawers or doors (bedside tables, TV benches, pedestals) stands free
     /// instead of fixed (the default).
     pub free_storage: bool,
+    /// Width along a wall and depth into the room to keep free of furniture and of things on the
+    /// floor, such as for a bench of tools and the robot before it. See `Interior::wall_space`.
+    pub wall_space: Option<Vec2>,
 }
 
 impl Default for FurnishConfig {
@@ -68,6 +71,7 @@ impl Default for FurnishConfig {
             },
             tries: 600,
             free_storage: true,
+            wall_space: None,
         }
     }
 }
@@ -339,6 +343,7 @@ impl<'a> Maker<'a> {
             ceiling_m: 2.5,
             doors: Vec::new(),
             windows: Vec::new(),
+            wall_space: None,
             radiators: Vec::new(),
             furniture: Vec::new(),
             things: Vec::new(),
@@ -393,6 +398,7 @@ impl<'a> Maker<'a> {
         self.ceiling();
         self.doors()?;
         self.windows()?;
+        self.wall_space()?;
         if let Some(kitchen) = self.recipe.kitchen.clone() {
             self.kitchen(&kitchen)?;
         }
@@ -597,6 +603,42 @@ impl<'a> Maker<'a> {
             self.keep.push((Keep::Rect(rect), None));
         }
         self.keep.push((Keep::Rect(door.front(walls)), None));
+    }
+
+    fn wall_space(&mut self) -> Option<()> {
+        let Some(size) = self.config.wall_space else {
+            return Some(());
+        };
+        for _ in 0..100 {
+            let w = self.rng.random_range(0..self.room.walls.len());
+            let wall = self.room.walls[w];
+            let room = wall.length() - size.x;
+            if room < 0.0 {
+                continue;
+            }
+            let along = size.x / 2.0 + self.rng.random_range(0.0..=room);
+            let at = wall.at(along) + wall.inward() * (size.y / 2.0);
+            let rect = Rect::new(at, yaw_of(wall.inward()), size / 2.0);
+            let walls = &self.room.walls;
+            let on_floor = rect
+                .samples(0.1)
+                .iter()
+                .all(|&p| self.room.floor.holds(p, 0.0));
+            let radiators = self
+                .room
+                .radiators
+                .iter()
+                .all(|(r, _, _)| !r.meets(&rect, 0.0));
+            let doors = self.room.doors.iter().all(|d| {
+                !d.front(walls).meets(&rect, 0.05) && d.sweep(walls).is_none_or(|s| !s.meets(&rect))
+            });
+            if on_floor && radiators && doors {
+                self.keep.push((Keep::Rect(rect), None));
+                self.room.wall_space = Some(rect);
+                return Some(());
+            }
+        }
+        self.fail("no wall space")
     }
 
     fn windows(&mut self) -> Option<()> {
@@ -1920,11 +1962,12 @@ impl<'a> Maker<'a> {
                 Rect::new(at, sofa.yaw, Vec2::new(long, short) / 2.0)
             }
             Spot::Under { .. } => {
-                // Beside the knee space, its front level with the desk's.
+                // Beside the knee space, between the desk's legs, its front level with the desk's.
                 let o = of?;
                 let side = if self.rng.random_bool(0.5) { -1.0 } else { 1.0 };
+                let legs = built::TABLE_LEG_IN_M + built::TABLE_LEG_M / 2.0 + 0.01;
                 let local = Vec2::new(
-                    side * (o.rect.half.x - half.x - 0.03),
+                    side * (o.rect.half.x - half.x - legs),
                     o.rect.half.y - half.y - 0.02,
                 );
                 Rect::new(o.rect.world(local), o.rect.yaw, half)
@@ -2282,7 +2325,7 @@ impl<'a> Maker<'a> {
                     && f.base_m < 1.0
                     && self.group[j] != Some(table)
                     && f.rect.meets(&behind, 0.0)
-            });
+            }) || self.room.wall_space.is_some_and(|w| w.meets(&behind, 0.0));
             if blocked {
                 continue;
             }
@@ -2843,7 +2886,8 @@ impl<'a> Maker<'a> {
                 && d.sweep(walls).is_none_or(|s| !s.meets(rect))
         });
         let furniture = self.room.furniture.iter().all(|f| {
-            f.is_mat() || f.base_m >= 0.5 || f.under_m > height + 0.03 || !f.rect.meets(rect, 0.005)
+            let under = f.under_m > height + 0.03 && f.feet().iter().all(|l| !l.meets(rect, 0.005));
+            f.is_mat() || f.base_m >= 0.5 || under || !f.rect.meets(rect, 0.005)
         });
         let radiators = self
             .room
@@ -2855,7 +2899,8 @@ impl<'a> Maker<'a> {
             .opened_fronts()
             .iter()
             .all(|r| !r.meets(rect, 0.01));
-        on_floor && doors && furniture && radiators && fronts
+        let kept = self.room.wall_space.is_none_or(|w| !w.meets(rect, 0.01));
+        on_floor && doors && furniture && radiators && fronts && kept
     }
 
     /// How far the floor goes on behind a piece.
@@ -3099,7 +3144,8 @@ impl<'a> Maker<'a> {
             };
             let thing = self.room.things[t].clone();
             let yaw = self.rng.random_range(0.0..TAU);
-            let (rotation, low, _) = turned_bounds(self.objects, thing.object, Lying::Tipped, yaw);
+            let (rotation, low, high) =
+                turned_bounds(self.objects, thing.object, Lying::Tipped, yaw);
             let (_, up_low, _) = turned_bounds(self.objects, thing.object, Lying::Upright, 0.0);
             let surface = thing.pose.translation.y + up_low.y;
             let at = thing.pose.translation;
@@ -3116,7 +3162,7 @@ impl<'a> Maker<'a> {
                 Support::Furniture(f, s) => {
                     s != usize::MAX && surface_holds(&self.room.furniture[f], s, &rect, 0.0)
                 }
-                _ => self.floor_ok(&rect, 0.3),
+                _ => self.floor_ok(&rect, high.y - low.y),
             };
             if others && fine {
                 let thing = &mut self.room.things[t];
@@ -3918,15 +3964,25 @@ fn layout(
     let reached = Reached::new(&interior, &steps, |p| interior.is_free(p, radius));
     let middle = door.middle(&interior.walls);
     let sweep = door.sweep(&interior.walls);
-    let near: Vec<Vec2> = reached
+    let kept = |p: &Vec2| {
+        interior
+            .wall_space
+            .is_some_and(|w| w.distance(*p) <= radius)
+    };
+    let points: Vec<Vec2> = reached
         .points
+        .iter()
+        .copied()
+        .filter(|p| !kept(p))
+        .collect();
+    let near: Vec<Vec2> = points
         .iter()
         .copied()
         .filter(|p| {
             (0.7..1.6).contains(&p.distance(middle)) && sweep.is_none_or(|s| !s.contains(*p))
         })
         .collect();
-    let start = *near.choose(rng).or(reached.points.choose(rng))?;
+    let start = *near.choose(rng).or(points.choose(rng))?;
     let side = interior.floor.size.max_element();
     let mut light = config.lighting.clone();
     light.room_height_m = interior.ceiling_m;
@@ -4067,6 +4123,73 @@ mod tests {
                 (cloth - said).abs() <= 0.15 * said + 0.01,
                 "{name}: {cloth} kg of cloth, {said} kg said"
             );
+        }
+    }
+
+    #[test]
+    fn wall_space_is_kept_free() {
+        let objects = objects();
+        let config = FurnishConfig {
+            mess: Some(3),
+            robot_radius_m: 0.3,
+            wall_space: Some(Vec2::new(1.4, 1.0)),
+            ..Default::default()
+        };
+        for name in ROOM_TYPES {
+            let recipe = Recipe::named(name).unwrap();
+            for seed in 0..20 {
+                let room = RoomLayout::furnish(seed, &recipe, &config, &objects)
+                    .unwrap_or_else(|e| panic!("{name} {seed}: {e}"));
+                let interior = room.interior.as_ref().unwrap();
+                let kept = interior.wall_space.unwrap();
+                assert!(
+                    kept.distance(room.start) > 0.3,
+                    "{name} {seed}: starts in it"
+                );
+                for f in &interior.furniture {
+                    let over = f.is_mat() || f.base_m >= 1.0;
+                    assert!(
+                        over || !f.rect.meets(&kept, 0.0),
+                        "{name} {seed}: {}",
+                        f.name
+                    );
+                }
+                for t in &interior.things {
+                    let on_floor = matches!(t.on, Support::Floor | Support::Rug(_));
+                    assert!(
+                        !on_floor || !t.rect.meets(&kept, 0.0),
+                        "{name} {seed}: {}",
+                        t.item
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn nothing_starts_inside_anything_else() {
+        let objects = objects();
+        let config = FurnishConfig {
+            mess: Some(3),
+            ..Default::default()
+        };
+        for name in ROOM_TYPES {
+            let recipe = Recipe::named(name).unwrap();
+            for seed in 0..10 {
+                let room = RoomLayout::furnish(seed, &recipe, &config, &objects).unwrap();
+                let mut app = engine::prelude::headless_app(0);
+                let floor = engine::prelude::MaterialSpec::default();
+                let world = app.world_mut();
+                let mut queue = bevy::ecs::world::CommandQueue::default();
+                room.spawn(&mut Commands::new(&mut queue, world), &objects, &floor);
+                queue.apply(world);
+                app.finish();
+                app.cleanup();
+                app.update();
+                let mut physics = app.world_mut().resource_mut::<engine::prelude::Physics>();
+                let overlaps = physics.overlaps(0.002);
+                assert!(overlaps.is_empty(), "{name} {seed}: {overlaps:?}");
+            }
         }
     }
 

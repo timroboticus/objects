@@ -672,10 +672,14 @@ impl Cabinet {
     }
 }
 
+/// A table's legs: their side and their centres' distance in from its edges.
+pub(crate) const TABLE_LEG_M: f32 = 0.05;
+pub(crate) const TABLE_LEG_IN_M: f32 = 0.06;
+
 /// A table: a top on four legs.
 pub fn table(size: Vec3, color: Color, stuff: Stuff) -> Built {
     let top_t = 0.03;
-    let leg = 0.05;
+    let leg = TABLE_LEG_M;
     let mut panels = vec![Panel::new(
         "top",
         Vec3::new(0.0, size.y - top_t / 2.0, 0.0),
@@ -685,9 +689,9 @@ pub fn table(size: Vec3, color: Color, stuff: Stuff) -> Built {
     )];
     for (sx, sz) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
         let at = Vec3::new(
-            sx * (size.x / 2.0 - 0.06),
+            sx * (size.x / 2.0 - TABLE_LEG_IN_M),
             (size.y - top_t) / 2.0,
-            sz * (size.z / 2.0 - 0.06),
+            sz * (size.z / 2.0 - TABLE_LEG_IN_M),
         );
         panels.push(Panel::new(
             "leg",

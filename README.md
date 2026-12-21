@@ -42,8 +42,10 @@ Everything other modules and users may rely on. If it's not listed here, it's in
   "should" rules, or fails after `tries` saying why most rooms failed. `layout.interior` holds it
   all; `spawn` puts it in a world like a generated room.
 - `FurnishConfig { robot_radius_m, reach_m, reach_band_m, push_n, vacuum_m, mess, dirt_specks,
-  garments, target, lighting, tries, free_storage }`: the robot it is for (handles and homes only count within
-  `reach_band_m` and below `push_n`), and the dirt budget in specks.
+  garments, target, lighting, tries, free_storage, wall_space }`: the robot it is for (handles and homes only count within
+  `reach_band_m` and below `push_n`), and the dirt budget in specks. `wall_space: Some(size)` keeps a stretch of
+  wall `size.x` wide and the floor `size.y` deep before it free of furniture, things on the floor and the robot's
+  start, such as for a bench of tools; `interior.wall_space` is that `Rect`, its back along the wall.
 - `check(&layout, &objects) -> Vec<Violation { rule, must, what }>` and `RULES`: the rules of the
   interior spec (`docs/rooms/rooms.md`, section 9), one violation per rule at most.
 - `presence(&recipe, &[&Interior]) -> Vec<Presence { name, mess, wanted, placed }>`: how often rooms

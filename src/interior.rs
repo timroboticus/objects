@@ -435,6 +435,25 @@ pub enum Look {
 }
 
 impl Furniture {
+    /// Footprints of its panels that stand on the floor, such as a table's legs.
+    pub fn feet(&self) -> Vec<Rect> {
+        let Some(built) = self.built() else {
+            return Vec::new();
+        };
+        let low = built
+            .panels
+            .iter()
+            .filter(|p| p.center.y - p.size.y / 2.0 < 0.01);
+        low.map(|p| {
+            Rect::new(
+                self.rect.world(p.center.xz()),
+                self.rect.yaw,
+                p.size.xz() / 2.0,
+            )
+        })
+        .collect()
+    }
+
     pub fn built(&self) -> Option<&Built> {
         match &self.look {
             Look::Built(built) => Some(built),
@@ -683,6 +702,9 @@ pub struct Interior {
     pub ceiling_m: f32,
     pub doors: Vec<Door>,
     pub windows: Vec<Window>,
+    /// The stretch of wall and the floor before it that [`crate::FurnishConfig::wall_space`] asked to keep
+    /// free: its back along the wall.
+    pub wall_space: Option<Rect>,
     /// Footprint, bottom and top.
     pub radiators: Vec<(Rect, f32, f32)>,
     pub furniture: Vec<Furniture>,

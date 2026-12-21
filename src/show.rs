@@ -212,6 +212,13 @@ pub fn spawn(
                     .map(|o| (o.part, o.by))
                     .collect();
                 let free = f.loose || (!anchored(interior, i));
+                // A free piece stands on a rug under any of its feet, not in it.
+                let pose = match free {
+                    true => {
+                        pose.with_translation(pose.translation + Vec3::Y * rug_under(interior, f))
+                    }
+                    false => pose,
+                };
                 let catches = built
                     .moving
                     .iter()
@@ -329,6 +336,18 @@ fn cloth_of(kind: GarmentKind) -> (ClothKind, Fabric, Color) {
 /// racks, stands free and slides or tips when leaned on, and so does low storage with drawers
 /// or doors (bedside tables, TV benches, pedestals) if `free_storage`; what stands on a free
 /// piece is free too. Tables, beds and benches stay put for now.
+/// The thickest rug under a piece's feet.
+fn rug_under(interior: &Interior, f: &crate::interior::Furniture) -> f32 {
+    let feet = f.feet();
+    let mats = interior.furniture.iter().filter_map(|m| match m.look {
+        Look::Mat { thickness_m, .. } if feet.iter().any(|r| r.meets(&m.rect, 0.0)) => {
+            Some(thickness_m)
+        }
+        _ => None,
+    });
+    mats.fold(0.0, f32::max)
+}
+
 pub fn anchored(interior: &Interior, i: usize) -> bool {
     let f = &interior.furniture[i];
     if f.base_m > 0.0 {
