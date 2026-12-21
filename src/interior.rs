@@ -418,6 +418,8 @@ pub struct Furniture {
     pub loose: bool,
     /// How far it stands from the wall behind it, if any.
     pub wall_gap_m: Option<f32>,
+    /// The piece it was placed by, such as the bed of a nightstand.
+    pub partner: Option<usize>,
 }
 
 #[derive(Clone, Debug)]
@@ -506,7 +508,9 @@ pub enum GarmentKind {
     Sock,
     Jacket,
     Scarf,
+    /// A bath towel.
     Towel,
+    DishTowel,
     Blanket,
 }
 
@@ -519,7 +523,7 @@ impl GarmentKind {
             Self::Sock => "sock",
             Self::Jacket => "jacket",
             Self::Scarf => "scarf",
-            Self::Towel => "towel",
+            Self::Towel | Self::DishTowel => "towel",
             Self::Blanket => "blanket",
         }
     }
@@ -539,6 +543,8 @@ pub enum Draped {
 #[derive(Clone, Debug)]
 pub struct Garment {
     pub kind: GarmentKind,
+    /// The mess item it is, such as `socks`.
+    pub item: String,
     /// Middle of the bottom of the heap, or of the bar it hangs over.
     pub at: Vec3,
     pub yaw: f32,
@@ -641,6 +647,8 @@ pub struct Reach {
 pub struct Interior {
     /// The recipe's name, such as `living`.
     pub kind: String,
+    /// See [`crate::FurnishConfig::free_storage`].
+    pub free_storage: bool,
     /// 0 tidy, 1 lived-in, 2 messy, 3 very messy.
     pub mess: u8,
     pub floor: Floor,

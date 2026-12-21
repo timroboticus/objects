@@ -21,7 +21,7 @@
         (
             name: "pedestal", p: 0.6, homes: ["drawer"],
             looks: [(1.0, Cabinet(w: (0.42, 0.42), h: (0.6, 0.6), d: (0.55, 0.58), legs: true, rows: [(Drawers(1), 1.0), (Drawers(1), 1.0), (Drawers(1), 1.5)], top: true, fittings: (travel_m: 0.42)))],
-            place: Under(of: "desk"),
+            place: Under(of: "desk"), or: Some(Beside(of: "desk", gap: (0.02, 0.05), head: true)),
         ),
         (
             name: "bookcase", p: 0.8, n: (1, 2), wall: true, homes: ["bookshelf"],

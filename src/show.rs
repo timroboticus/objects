@@ -3,9 +3,9 @@
 use bevy::prelude::*;
 use engine::light::Room;
 use engine::prelude::{
-    BodyDef, BodyTree, Carpet, Dirt as Specks, Floor as FloorMark, Garment as Cloth,
-    GarmentKind as ClothKind, GeomDef, JointDef, Lay, Lighting, LightingKind, MaterialSpec, Shape,
-    StaticGeom, Window as SkyWindow,
+    BodyDef, BodyTree, Carpet, Catch, Catches, Dirt as Specks, Fabric, Floor as FloorMark,
+    Garment as Cloth, GarmentKind as ClothKind, GeomDef, JointDef, Lay, Lighting, LightingKind,
+    MaterialSpec, Shape, StaticGeom, Window as SkyWindow,
 };
 
 use crate::built::{self, Stuff};
@@ -211,10 +211,18 @@ pub fn spawn(
                     .filter(|o| o.furniture == Some(i))
                     .map(|o| (o.part, o.by))
                     .collect();
+                let free = f.loose || (!anchored(interior, i));
+                let catches = built
+                    .moving
+                    .iter()
+                    .filter(|m| m.catch_n > 0.0)
+                    .map(catch_of)
+                    .collect();
                 commands.spawn((
                     Name::new(name.clone()),
                     Listed(furniture_id(i)),
-                    BodyTree(built.body(&name, pose, f.loose, &open)),
+                    BodyTree(built.body(&name, pose, free, &open)),
+                    Catches(catches),
                 ));
             }
             Look::Mat { color, thickness_m } => {
@@ -234,7 +242,7 @@ pub fn spawn(
         commands.entity(entity).insert(Listed(thing_id(i)));
     }
     for (i, g) in interior.garments.iter().enumerate() {
-        let (kind, color) = cloth_of(g.kind);
+        let (kind, fabric, color) = cloth_of(g.kind);
         let lay = match g.how {
             Draped::Crumpled => Lay::Crumpled,
             Draped::OverChairBack | Draped::Hung => Lay::Hung,
@@ -242,7 +250,8 @@ pub fn spawn(
             Draped::Flat => Lay::Flat,
         };
         let pose = Transform::from_translation(g.at).with_rotation(Quat::from_rotation_y(g.yaw));
-        let cloth = Cloth::new(kind).laid(lay).colored(color).seeded(i as u64);
+        let mut cloth = Cloth::new(kind).laid(lay).colored(color).seeded(i as u64);
+        cloth.fabric = fabric;
         let name = Name::new(format!("garment {i}"));
         commands.spawn((name, Listed(garment_id(i)), cloth, pose));
     }
@@ -260,15 +269,99 @@ pub fn spawn(
 }
 
 /// The engine's garment for ours: it has no jacket or scarf yet.
-fn cloth_of(kind: GarmentKind) -> (ClothKind, Color) {
+/// The engine's cloth for a garment. Jackets and scarves stand in as a T-shirt and a dish towel
+/// of heavier fabric, so that they weigh what real ones do (0.7 and 0.15 kg); a throw is a
+/// heavier fleece (0.8 kg).
+fn cloth_of(kind: GarmentKind) -> (ClothKind, Fabric, Color) {
+    let heavier = |kind: ClothKind, name, g_per_m2, bending_n_m| Fabric {
+        name,
+        g_per_m2,
+        bending_n_m,
+        ..kind.fabric()
+    };
     match kind {
-        GarmentKind::Shirt => (ClothKind::TShirt, Color::srgb(0.85, 0.85, 0.8)),
-        GarmentKind::Trousers => (ClothKind::Trousers, Color::srgb(0.2, 0.25, 0.4)),
-        GarmentKind::Sock => (ClothKind::Sock, Color::srgb(0.15, 0.15, 0.15)),
-        GarmentKind::Jacket => (ClothKind::TShirt, Color::srgb(0.3, 0.35, 0.3)),
-        GarmentKind::Scarf => (ClothKind::DishTowel, Color::srgb(0.6, 0.2, 0.2)),
-        GarmentKind::Towel => (ClothKind::HandTowel, Color::srgb(0.9, 0.9, 0.95)),
-        GarmentKind::Blanket => (ClothKind::Blanket, Color::srgb(0.55, 0.45, 0.6)),
+        GarmentKind::Shirt => (
+            ClothKind::TShirt,
+            ClothKind::TShirt.fabric(),
+            Color::srgb(0.85, 0.85, 0.8),
+        ),
+        GarmentKind::Trousers => (
+            ClothKind::Trousers,
+            ClothKind::Trousers.fabric(),
+            Color::srgb(0.2, 0.25, 0.4),
+        ),
+        GarmentKind::Sock => (
+            ClothKind::Sock,
+            ClothKind::Sock.fabric(),
+            Color::srgb(0.15, 0.15, 0.15),
+        ),
+        GarmentKind::Jacket => (
+            ClothKind::TShirt,
+            heavier(ClothKind::TShirt, "padded jacket", 800.0, 4.0e-5),
+            Color::srgb(0.3, 0.35, 0.3),
+        ),
+        GarmentKind::Scarf => (
+            ClothKind::DishTowel,
+            heavier(ClothKind::DishTowel, "knitted scarf", 470.0, 1.5e-5),
+            Color::srgb(0.6, 0.2, 0.2),
+        ),
+        GarmentKind::Towel => (
+            ClothKind::BathTowel,
+            ClothKind::BathTowel.fabric(),
+            Color::srgb(0.9, 0.9, 0.95),
+        ),
+        GarmentKind::DishTowel => (
+            ClothKind::DishTowel,
+            ClothKind::DishTowel.fabric(),
+            Color::srgb(0.85, 0.8, 0.7),
+        ),
+        GarmentKind::Blanket => (
+            ClothKind::Blanket,
+            heavier(ClothKind::Blanket, "heavy fleece", 410.0, 2.0e-5),
+            Color::srgb(0.55, 0.45, 0.6),
+        ),
+    }
+}
+
+/// Whether a built piece is fixed in place. Kitchen units are screwed to the wall, and so are
+/// tall storage pieces, as ASTM F2057 and EN 14749 advise for chests over 0.69 m: free, most of
+/// them would tip with a drawer open and a child's weight on it. Low open storage, such as shoe
+/// racks, stands free and slides or tips when leaned on, and so does low storage with drawers
+/// or doors (bedside tables, TV benches, pedestals) if `free_storage`; what stands on a free
+/// piece is free too. Tables, beds and benches stay put for now.
+pub fn anchored(interior: &Interior, i: usize) -> bool {
+    let f = &interior.furniture[i];
+    if f.base_m > 0.0 {
+        return f.partner.is_none_or(|p| anchored(interior, p));
+    }
+    let kitchen = matches!(
+        f.name.as_str(),
+        "counter" | "sink" | "hob" | "dishwasher" | "fridge" | "pantry"
+    );
+    let Some(built) = f.built() else {
+        return true;
+    };
+    let opens = !built.moving.is_empty();
+    let storage = opens || built.surfaces.iter().any(|s| s.name != "top");
+    kitchen || !storage || f.height_m > 0.69 || (opens && !interior.free_storage)
+}
+
+/// The catch that holds a door or drawer shut: the pull at its handle, gone some 6 mm open.
+fn catch_of(m: &built::Moving) -> Catch {
+    match m.motion {
+        built::Motion::Slide { .. } => Catch {
+            body: m.name.clone(),
+            holds: m.catch_n,
+            within: 0.006,
+        },
+        built::Motion::Hinge { axis } => {
+            let lever = m.handle.reject_from(axis).length().max(0.05);
+            Catch {
+                body: m.name.clone(),
+                holds: m.catch_n * lever,
+                within: 0.006 / lever,
+            }
+        }
     }
 }
 

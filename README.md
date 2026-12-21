@@ -40,25 +40,40 @@ Everything other modules and users may rely on. If it's not listed here, it's in
   "should" rules, or fails after `tries` saying why most rooms failed. `layout.interior` holds it
   all; `spawn` puts it in a world like a generated room.
 - `FurnishConfig { robot_radius_m, reach_m, reach_band_m, push_n, vacuum_m, mess, dirt_specks,
-  garments, target, lighting, tries }`: the robot it is for (handles and homes only count within
+  garments, target, lighting, tries, free_storage }`: the robot it is for (handles and homes only count within
   `reach_band_m` and below `push_n`), and the dirt budget in specks.
 - `check(&layout, &objects) -> Vec<Violation { rule, must, what }>` and `RULES`: the rules of the
   interior spec (`docs/rooms/rooms.md`, section 9), one violation per rule at most.
+- `presence(&recipe, &[&Interior]) -> Vec<Presence { name, mess, wanted, placed }>`: how often rooms
+  hold each piece (share of rooms) and each mess item (per room) against the recipe; it should be at
+  least 0.7 of it (`Presence::ok`).
+- Recipe items may say `or:` (a second place, such as a pedestal beside the desk when it doesn't fit
+  under it) and `hung_m:` (on the wall with its bottom this high, such as a mirror). A piece placed
+  `Facing` another is placed with it as a pair; a recipe may set `max_mean_g_m2` (rule M8).
 - `Interior { kind, mess, floor, walls, ceiling_m, doors, windows, radiators, furniture, things,
   garments, homes, dirt, dirt_zones, open, .. }` with `Furniture { name, class, rect, look, surfaces,
   .. }`, `Thing { object, item, pose, on, belongs, mess, .. }` and `Home`.
 - Furniture that opens is `Look::Built(Built)`: panels, and `moving` parts with a `Motion` (`Hinge` or
   `Slide` about an axis), limits, dry friction, damping and the force to open it. `spawn` makes each a
-  `BodyTree` with engine `Hinge` and `Slide` joints; `Opened` lists what starts open. Room doors are
-  unlatched leaves on a hinge. `Cabinet`, `Row`, `Fittings` build your own.
+  `BodyTree` with engine `Hinge` and `Slide` joints; `Opened` lists what starts open. A part's
+  `catch_n` (magnet catches, the fridge's seal) becomes an engine `Catch` that holds it shut until
+  pulled harder. Kitchen units and storage over 0.69 m (chests, wardrobes, shelves) are fixed, as if
+  anchored to the wall as ASTM F2057 advises; low open storage (shoe racks) stands free, and so does
+  low storage with drawers or doors (bedside tables, TV benches, pedestals) with
+  `FurnishConfig::free_storage` (off: it halves the simulation's speed); what stands on a free piece
+  is free too (`anchored(&interior, i)`). Tables, beds and benches are fixed. Drawer boxes have 3 mm hardboard bottoms and 8 mm backs; their runners' friction
+  is fixed, not growing with the load. Room doors are unlatched leaves on a hinge. `Cabinet`, `Row`,
+  `Fittings` build your own.
 - Dirt: `Interior::dirt` is a list of `Scatter { kind, count, low, high, kg, zone, .. }` in 10 cm
   squares, that `spawn` hands to the engine's `Dirt::scatter`; `Dirt` names the engine's kinds.
   `dirt_specks` (10^5) caps the specks per room; each speck stands for more mass when real dirt
   would need more.
-- Clothes: `Interior::garments` are `Garment { kind, at, yaw, on, how, rect, mass_kg, belongs, mess }`,
-  plain data, at most `FurnishConfig::garments` (5) per room. `spawn` makes each the engine's cloth
-  (`engine::prelude::Garment`, laid `Crumpled`, `Hung`, `Folded` or `Flat`); jackets and scarves are
-  a T-shirt and a dish towel until the engine has them.
+- Clothes: `Interior::garments` are `Garment { kind, item, at, yaw, on, how, rect, mass_kg, belongs,
+  mess }`, plain data, at most `FurnishConfig::garments` (8) per room: cloth at rest costs nothing, laying it down costs
+  about 0.6 s a garment when the room is made.
+  `spawn` makes each the engine's cloth (`engine::prelude::Garment`, laid `Crumpled`, `Hung`, `Folded`
+  or `Flat`); jackets and scarves are a T-shirt and a dish towel of heavier fabric (0.7 and 0.15 kg)
+  until the engine has them.
 - `layout.entries(&objects)` lists furniture (`f3`), things (`t12`) and garments (`g0`) with class,
   place, what they are on, the class of where they belong and whether they are open;
   `layout.dirt_patches()` the dirt of each zone; `support_at(point)` what a moved thing is on.

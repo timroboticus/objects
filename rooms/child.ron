@@ -1,5 +1,5 @@
 // Child's room (age 3 to 10): docs/rooms/rooms.md sections 1 to 6 and mess.csv in the project
-// root. Fewer toys than mess.csv's 10-30, so that the room runs in real time on four cores.
+// root.
 (
     name: "child",
     area_m2: (7.0, 9.0, 12.0),
@@ -20,6 +20,11 @@
             place: Corner,
         ),
         (
+            name: "chest of drawers", p: 0.8, wall: true, homes: ["drawer", "chest top"],
+            looks: [(1.0, Cabinet(w: (0.8, 0.8), h: (0.78, 0.78), d: (0.48, 0.48), plinth: 0.05, rows: [(Drawers(1), 1.0), (Drawers(1), 1.0), (Drawers(1), 1.0)], top: true, fittings: (travel_m: 0.33, runner_mu: 0.2)))],
+            place: Wall,
+        ),
+        (
             name: "cube shelf", p: 0.8, wall: true, homes: ["toy bin", "bookshelf"],
             looks: [
                 (0.6, Cabinet(w: (0.77, 0.77), h: (0.77, 0.77), d: (0.39, 0.39), rows: [(Cubes(2), 1.0), (Cubes(2), 1.0)], top: true)),
@@ -32,40 +37,35 @@
             looks: [(1.0, Tub(w: (0.6, 0.8), h: (0.4, 0.5), d: (0.4, 0.45), stuff: Oak, lid: true))],
             place: Wall,
         ),
-        (name: "toy bin", p: 0.6, n: (1, 2), homes: ["toy bin"], looks: [(1.0, Object(["basket", "basket_fabric", "bin_small"]))], place: Wall),
+        (name: "laundry basket", p: 0.5, homes: ["laundry basket"], looks: [(1.0, Tub(w: (0.4, 0.4), h: (0.5, 0.5), d: (0.35, 0.35), stuff: Plastic))], place: Corner),
         (
-            name: "bookshelf", p: 0.5, wall: true, homes: ["bookshelf"],
-            looks: [(1.0, Cabinet(w: (0.6, 0.8), h: (0.8, 1.1), d: (0.25, 0.3), plinth: 0.05, rows: [(Open, 1.0), (Open, 1.0), (Open, 1.0)]))],
-            place: Wall,
+            name: "desk", p: 0.4, wall: true, class: "dining table", homes: ["desk"],
+            looks: [(1.0, Table(w: (1.0, 1.2), d: (0.5, 0.6), h: (0.6, 0.72)))],
+            place: UnderWindow, or: Some(Wall),
         ),
         (
             name: "play table", p: 0.5, class: "dining table", homes: ["play table"],
             looks: [(1.0, Table(w: (0.6, 0.8), d: (0.5, 0.6), h: (0.48, 0.55)))],
             place: Free,
         ),
+        (name: "play rug", p: 0.8, looks: [(1.0, Mat(sizes: [(1.2, 1.8), (1.33, 1.33)], thick: (0.008, 0.015)))], place: Middle),
         (
-            name: "desk", p: 0.4, wall: true, class: "dining table", homes: ["desk"],
-            looks: [(1.0, Table(w: (1.0, 1.2), d: (0.5, 0.6), h: (0.6, 0.72)))],
-            place: UnderWindow,
-        ),
-        (
-            name: "chest of drawers", p: 0.8, wall: true, homes: ["drawer"],
-            looks: [(1.0, Cabinet(w: (0.8, 0.8), h: (0.78, 0.78), d: (0.48, 0.48), plinth: 0.05, rows: [(Drawers(1), 1.0), (Drawers(1), 1.0), (Drawers(1), 1.0)], top: true, fittings: (travel_m: 0.33, runner_mu: 0.2)))],
+            name: "bookshelf", p: 0.5, wall: true, homes: ["bookshelf"],
+            looks: [(1.0, Cabinet(w: (0.6, 0.8), h: (0.8, 1.1), d: (0.25, 0.3), plinth: 0.05, rows: [(Open, 1.0), (Open, 1.0), (Open, 1.0)]))],
             place: Wall,
         ),
-        (name: "laundry basket", p: 0.5, homes: ["laundry basket"], looks: [(1.0, Tub(w: (0.4, 0.4), h: (0.5, 0.5), d: (0.35, 0.35), stuff: Plastic))], place: Corner),
-        (name: "play rug", p: 0.8, looks: [(1.0, Mat(sizes: [(1.2, 1.8), (1.33, 1.33)], thick: (0.008, 0.015)))], place: Middle),
+        (name: "toy bin", p: 0.6, n: (1, 2), homes: ["toy bin"], looks: [(1.0, Object(["basket", "basket_fabric", "bin_small"]))], place: Wall),
     ],
     decor: [
         (things: ["plush", "teddy"], n: (1, 2), home: "bed head", p: 0.8),
         (things: ["book_red", "book_blue", "book_yellow"], n: (1, 4), home: "bookshelf", p: 0.8),
     ],
     mess: [
-        (item: "small toys", things: ["fire_truck", "toy_car", "toy_train", "spinosaurus", "triceratops", "mario", "spiderman", "farm_animal", "horse", "elephant", "dog", "duck", "stacking_ring", "buzzy_bee"], p: 0.95, count: (6, 14), tipped: 0.3,
+        (item: "small toys", things: ["fire_truck", "toy_car", "toy_train", "spinosaurus", "triceratops", "mario", "spiderman", "farm_animal", "horse", "elephant", "dog", "duck", "stacking_ring", "buzzy_bee"], p: 0.95, count: (10, 24), tipped: 0.3,
             lies: [(0.3, Rug), (0.3, Near("play rug", 1.0)), (0.3, Floor), (0.1, Near("bed", 0.3))],
             clusters: Some(((3, 8), (0.05, 0.4))),
             homes: [(0.5, "toy bin"), (0.5, "toy box")]),
-        (item: "blocks", things: ["block_red", "block_blue", "block_yellow"], p: 0.5, count: (6, 16),
+        (item: "blocks", things: ["block_red", "block_blue", "block_yellow"], p: 0.5, count: (10, 20),
             lies: [(0.8, Rug), (0.2, Floor)],
             clusters: Some(((4, 10), (0.03, 0.25))),
             homes: [(1.0, "toy bin"), (1.0, "toy box")]),
@@ -80,7 +80,7 @@
             homes: [(1.0, "bookshelf")]),
         (item: "crayons", things: ["crayons", "pencil_case"], p: 0.5, count: (1, 2),
             lies: [(0.6, On("play table")), (0.4, Floor)],
-            homes: [(1.0, "play table"), (1.0, "desk")]),
+            homes: [(1.0, "play table"), (1.0, "desk"), (0.3, "toy bin")]),
         (item: "puzzle", things: ["puzzle", "board_game"], p: 0.4, count: (1, 2),
             lies: [(0.8, Rug), (0.2, On("play table"))],
             homes: [(1.0, "bookshelf")]),
@@ -92,6 +92,7 @@
             homes: [(1.0, "to the kitchen")]),
     ],
     messy_total: (15, 50),
+    max_mean_g_m2: 3.0,
     dirt: [
         (area: OpenFloor, grams: (0.05, 0.2, 0.5), kinds: [(0.5, Dust), (0.3, Fluff), (0.2, Hair)]),
         (area: Walls(0.1), grams: (0.1, 0.4, 1.5), kinds: [(0.5, Fluff), (0.3, Hair), (0.2, Dust)]),

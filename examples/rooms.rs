@@ -10,7 +10,7 @@ use bevy::prelude::*;
 use image::{Rgb, RgbImage};
 use objects::{
     FurnishConfig, Interior, Look, Objects, ROOM_TYPES, RULES, Recipe, RoomLayout, Support, check,
-    default_folder,
+    default_folder, presence,
 };
 
 const CELL: u32 = 240;
@@ -142,6 +142,7 @@ fn many(n: u64, out: &PathBuf, config: &FurnishConfig, objects: &Objects) -> Res
         let mut tries = Vec::new();
         let mut failed = 0;
         let mut counts = [0usize; 5];
+        let mut made_rooms: Vec<Interior> = Vec::new();
         for seed in 0..n {
             let start = Instant::now();
             let room = match RoomLayout::furnish(seed, &recipe, config, objects) {
@@ -176,6 +177,7 @@ fn many(n: u64, out: &PathBuf, config: &FurnishConfig, objects: &Objects) -> Res
             ]) {
                 *c += v;
             }
+            made_rooms.push(interior.clone());
             let k = seed as usize;
             if k < 2 * PER_ROW {
                 let x = (k % PER_ROW) as u32 * CELL;
@@ -211,6 +213,29 @@ fn many(n: u64, out: &PathBuf, config: &FurnishConfig, objects: &Objects) -> Res
             line += &format!("{rule}{} {share:.0}%  ", if must { "" } else { "*" });
         }
         report += &format!("{line}\n\n");
+        let all: Vec<&Interior> = made_rooms.iter().collect();
+        let mut low = Vec::new();
+        report += "Placed / wanted, pieces (share of rooms) and mess (per room):\n";
+        for p in presence(&recipe, &all) {
+            report += &format!(
+                "  {:<22} {:>5.2} / {:<5.2}{}\n",
+                p.name,
+                p.placed,
+                p.wanted,
+                if p.ok() { "" } else { "  low" }
+            );
+            if !p.ok() {
+                low.push(p.name);
+            }
+        }
+        report += &format!(
+            "Presence ≥ 0.7 × wanted: {}\n\n",
+            if low.is_empty() {
+                "all".to_string()
+            } else {
+                format!("not {}", low.join(", "))
+            }
+        );
         println!("{kind}: {} of {n}, {mean:.0} ms", times.len());
     }
     report += "Rules marked * should hold; a room may break two of them.\n";

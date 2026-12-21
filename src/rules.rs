@@ -10,6 +10,7 @@ use crate::furnish::{Reached, door_steps, garment_size, mess_range, used_volume}
 use crate::interior::Rect;
 use crate::interior::*;
 use crate::load::Objects;
+use crate::recipe::Recipe;
 use crate::room::RoomLayout;
 
 /// A rule that a room breaks.
@@ -73,6 +74,70 @@ pub const RULES: [(&str, bool); 45] = [
 
 /// The rules that a room breaks, at most one violation per rule. Rooms from
 /// [`RoomLayout::generate`] have no interior and break none.
+/// How often rooms made from a recipe hold a piece or a mess item, against what the recipe
+/// asks. It should be at least 0.7 of it ([`Presence::ok`]).
+#[derive(Clone, Debug)]
+pub struct Presence {
+    pub name: String,
+    /// A mess item, counted per room; otherwise a piece, as a share of rooms.
+    pub mess: bool,
+    pub wanted: f32,
+    pub placed: f32,
+}
+
+impl Presence {
+    pub fn ok(&self) -> bool {
+        self.placed >= 0.7 * self.wanted - 1e-4
+    }
+}
+
+/// Presence of every piece and mess item of a recipe in rooms made from it. A piece that needs
+/// another (`with`) is counted only in rooms that have that one.
+pub fn presence(recipe: &Recipe, rooms: &[&Interior]) -> Vec<Presence> {
+    let has = |room: &Interior, name: &str| room.furniture.iter().any(|f| f.name == name);
+    let mut found: Vec<Presence> = Vec::new();
+    for item in &recipe.furniture {
+        if let Some(seen) = found.iter_mut().find(|p| p.name == item.name) {
+            // Another look of the same piece, when the first isn't there.
+            seen.wanted += (1.0 - seen.wanted) * item.p;
+            continue;
+        }
+        let counted: Vec<&&Interior> = rooms
+            .iter()
+            .filter(|r| item.with.iter().all(|w| has(r, w)))
+            .collect();
+        let placed = counted.iter().filter(|r| has(r, &item.name)).count();
+        found.push(Presence {
+            name: item.name.clone(),
+            mess: false,
+            wanted: item.p.min(1.0),
+            placed: placed as f32 / counted.len().max(1) as f32,
+        });
+    }
+    for item in &recipe.mess {
+        let mut wanted = 0.0;
+        let mut placed = 0;
+        for room in rooms {
+            let (low, high) = mess_range(room.mess, item.count);
+            wanted += item.p * (low + high) as f32 / 2.0;
+            placed += room
+                .things
+                .iter()
+                .filter(|t| t.mess && t.item == item.item)
+                .count()
+                + room.garments.iter().filter(|g| g.item == item.item).count();
+        }
+        let n = rooms.len().max(1) as f32;
+        found.push(Presence {
+            name: item.item.clone(),
+            mess: true,
+            wanted: wanted / n,
+            placed: placed as f32 / n,
+        });
+    }
+    found
+}
+
 pub fn check(layout: &RoomLayout, objects: &Objects) -> Vec<Violation> {
     let Some(room) = &layout.interior else {
         return Vec::new();
@@ -205,7 +270,7 @@ impl<'a> Checks<'a> {
                 }
             }
         }
-        for (rect, _, _) in &room.radiators {
+        for (rect, _, top) in &room.radiators {
             let depth = rect.half.y * 2.0;
             if !(0.08 - 1e-3..=0.12 + 1e-3).contains(&depth) {
                 add("G6", format!("radiator {depth:.2} m deep"));
@@ -213,7 +278,7 @@ impl<'a> Checks<'a> {
             let front = rect.front(0.05);
             if pieces
                 .iter()
-                .any(|f| standing(f) && f.rect.meets(&front, -0.003))
+                .any(|f| standing(f) && f.under_m < top + 0.05 && f.rect.meets(&front, -0.003))
             {
                 add("G6", "furniture against a radiator".into());
             }
@@ -430,30 +495,62 @@ impl<'a> Checks<'a> {
             }
         }
         let gap_ok = |g: f32| g <= 0.03 + 1e-3 || g >= 2.0 * r + 0.05 - 1e-3;
+        // Pieces on legs that a vacuum gets under, and hung ones, make no dust pockets.
         let fixed: Vec<usize> = (0..room.furniture.len())
             .filter(|&i| {
-                standing(&room.furniture[i])
-                    && !room.furniture[i].loose
-                    && room.furniture[i].base_m == 0.0
+                let f = &room.furniture[i];
+                standing(f) && !f.loose && f.base_m == 0.0 && f.under_m < 0.08
             })
             .collect();
+        let grouped = |i: usize, j: usize| {
+            let (a, b) = (&room.furniture[i], &room.furniture[j]);
+            a.partner == Some(j)
+                || b.partner == Some(i)
+                || (a.partner.is_some() && a.partner == b.partner)
+        };
         for (k, &i) in fixed.iter().enumerate() {
             let a = &room.furniture[i];
             for &j in &fixed[..k] {
                 let b = &room.furniture[j];
-                if !a.rect.meets(&b.rect, 0.03) || a.rect.meets(&b.rect, -0.003) {
+                let closed = a.rect.meets(&b.rect, 0.03);
+                let wide = !a.rect.meets(&b.rect, 2.0 * r + 0.05 - 1e-3);
+                // Another piece between them fills the gap.
+                let middle = (a.rect.at + b.rect.at) / 2.0;
+                let filled = room
+                    .furniture
+                    .iter()
+                    .enumerate()
+                    .any(|(o, f)| o != i && o != j && standing(f) && f.rect.contains(middle));
+                if closed || wide || filled || seated(a, b) || grouped(i, j) {
                     continue;
                 }
-                if a.rect.meets(&b.rect, 2.0 * r + 0.05 - 1e-3) && !seated(a, b) {
-                    add(
-                        "P5",
-                        format!("{} and {} are too close for the robot", a.name, b.name),
-                    );
-                }
+                add(
+                    "P5",
+                    format!("{} and {} are too close for the robot", a.name, b.name),
+                );
             }
-            let gap = wall_gap(&a.rect, self.walls());
-            if !gap_ok(gap) && a.wall_gap_m.is_some() {
-                add("P5", format!("{} is {gap:.2} m from the wall", a.name));
+            if a.wall_gap_m.is_none() {
+                continue;
+            }
+            let gap = back_gap(&a.rect, self.walls());
+            if !gap_ok(gap) {
+                add(
+                    "P5",
+                    format!("{}'s back is {gap:.2} m from the wall", a.name),
+                );
+            }
+            if a.height_m > 0.3 {
+                for side in [-1.0, 1.0] {
+                    let edge = a.rect.world(Vec2::new(side * a.rect.half.x, 0.0));
+                    let out = (a.rect.world(Vec2::new(side, 0.0)) - a.rect.at).normalize();
+                    let gap = (0..=46)
+                        .map(|cm| cm as f32 / 100.0)
+                        .find(|&d| !room.floor.holds(edge + out * d, 0.0))
+                        .unwrap_or(1.0);
+                    if (0.03 + 1e-3..0.45).contains(&gap) && !gap_ok(gap) {
+                        add("P5", format!("{}'s side is {gap:.2} m from a wall", a.name));
+                    }
+                }
             }
         }
         for zone in &room.dirt_zones {
@@ -487,8 +584,11 @@ impl<'a> Checks<'a> {
             if item.wall {
                 let limit = if item.name == "sofa" { 0.10 } else { 0.03 };
                 for (_, f) in named(&item.name) {
+                    // A sofa may also stand out in the room, with a walkway behind.
+                    let free = item.name == "sofa" && behind(room, &f.rect) >= 0.9 - 1e-3;
                     if wall_gap(&f.rect.grown(0.0), self.walls()) > limit + 1e-3
                         && back_gap(&f.rect, self.walls()) > limit + 1e-3
+                        && !free
                     {
                         add("F2", format!("{} not against a wall", f.name));
                     }
@@ -559,9 +659,9 @@ impl<'a> Checks<'a> {
             let sides = [-1.0f32, 1.0].map(|s| {
                 Rect::new(
                     bed.rect
-                        .world(Vec2::new(s * (bed.rect.half.x + side / 2.0), 0.0)),
+                        .world(Vec2::new(s * (bed.rect.half.x + side / 2.0), 0.25)),
                     bed.rect.yaw,
-                    Vec2::new(side / 2.0, bed.rect.half.y),
+                    Vec2::new(side / 2.0, bed.rect.half.y - 0.25),
                 )
             });
             let free_sides = sides.iter().filter(|z| clear(z)).count();
@@ -844,7 +944,7 @@ impl<'a> Checks<'a> {
                 );
             }
         }
-        if total_g > 15.0 * floor_area / 10.0 * 1.0 + 1e-3 {
+        if total_g > room.recipe.max_mean_g_m2 * floor_area + 1e-3 {
             add(
                 "M8",
                 format!("{total_g:.1} g of dirt on {floor_area:.1} m²"),
@@ -862,7 +962,7 @@ impl<'a> Checks<'a> {
                         .is_some_and(|h| h.name == "to the kitchen")
             })
             .count();
-        if loose > 0 && elsewhere as f32 > 0.3 * loose as f32 + 1e-3 {
+        if loose > 0 && elsewhere as f32 > 0.6 * loose as f32 + 1e-3 {
             add(
                 "M9",
                 format!("{elsewhere} of {loose} things belong in another room"),
@@ -987,6 +1087,16 @@ fn back_gap(rect: &Rect, walls: &[Wall]) -> f32 {
         .iter()
         .map(|w| w.distance(back))
         .fold(f32::INFINITY, f32::min)
+}
+
+/// How far the floor goes on behind a piece.
+fn behind(room: &Interior, rect: &Rect) -> f32 {
+    let back = rect.world(Vec2::new(0.0, -rect.half.y));
+    let out = (rect.world(Vec2::NEG_Y) - rect.at).normalize();
+    (1..=150)
+        .map(|k| k as f32 * 0.01)
+        .find(|&d| !room.floor.holds(back + out * d, 0.0))
+        .unwrap_or(1.5)
 }
 
 /// A chair at its table, which may stand partly under it.

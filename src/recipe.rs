@@ -32,6 +32,9 @@ pub struct Recipe {
     pub mess: Vec<Mess>,
     /// Loose things in a messy room, all items together (rule M7).
     pub messy_total: (u32, u32),
+    /// Most dirt over the floor on average, g/m² (rule M8).
+    #[serde(default = "mean_dirt")]
+    pub max_mean_g_m2: f32,
     pub dirt: Vec<Zone>,
 }
 
@@ -96,6 +99,12 @@ pub struct Item {
     /// What it can be, with weights.
     pub looks: Vec<(f32, Make)>,
     pub place: Spot,
+    /// Where it goes when `place` has no room for it.
+    #[serde(default)]
+    pub or: Option<Spot>,
+    /// Hung on the wall with its bottom this high, such as a mirror.
+    #[serde(default)]
+    pub hung_m: Option<(f32, f32)>,
     /// What a detector trained on COCO calls it, or our own name. Objects bring theirs.
     #[serde(default)]
     pub class: Option<String>,
@@ -181,6 +190,10 @@ pub enum Make {
         sizes: Vec<(f32, f32)>,
         thick: (f32, f32),
     },
+}
+
+fn mean_dirt() -> f32 {
+    1.5
 }
 
 fn yes() -> bool {

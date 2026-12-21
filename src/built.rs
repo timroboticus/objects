@@ -28,6 +28,8 @@ pub enum Stuff {
     /// Hollow-core door leaf: two thin boards over a paper honeycomb.
     HollowCore,
     Rubber,
+    /// Wet-process fibreboard, as in drawer bottoms and cabinet backs.
+    Hardboard,
 }
 
 impl Stuff {
@@ -42,6 +44,8 @@ impl Stuff {
             Stuff::Ceramic => ("porcelain", 2400.0, 0.5, 40.0, 2.0),
             Stuff::HollowCore => ("hollow-core door", 200.0, 0.4, 10.0, 5.0),
             Stuff::Rubber => ("rubber", 1200.0, 0.9, 15.0, 50.0),
+            // EN 622-2: 900 kg/m³ or more; bending strength about 30 MPa.
+            Stuff::Hardboard => ("hardboard", 950.0, 0.4, 30.0, 4.0),
         };
         MaterialSpec {
             id: id.into(),
@@ -112,6 +116,8 @@ pub struct Moving {
     pub damping: f32,
     /// To open it at the handle, latches and seals included.
     pub force_n: f32,
+    /// A catch, magnet or seal holds it shut until pulled at the handle with this force.
+    pub catch_n: f32,
     /// Springs or soft-close pull it shut near the end; not simulated yet.
     pub closes_by_itself: bool,
     /// Can only be used by a robot that reaches this high; set by the generator.
@@ -476,12 +482,13 @@ impl Cabinet {
                             Stuff::Chipboard,
                             self.front_color,
                         )];
-                        let bottom_y = box_y - side_h / 2.0 + 0.006;
+                        // Drawer boxes: 12 mm sides, a 3 mm hardboard bottom and an 8 mm back.
+                        let bottom_y = box_y - side_h / 2.0 + 0.0015;
                         parts.push(Panel::new(
                             "drawer bottom",
                             Vec3::new(inner_x - x, bottom_y, -t / 2.0 - box_d / 2.0),
-                            Vec3::new(box_w, 0.012, box_d),
-                            Stuff::Chipboard,
+                            Vec3::new(box_w, 0.003, box_d),
+                            Stuff::Hardboard,
                             body,
                         ));
                         for s in [-1.0, 1.0] {
@@ -508,9 +515,9 @@ impl Cabinet {
                         }
                         parts.push(Panel::new(
                             "drawer back",
-                            local(0.0, -t / 2.0 - box_d + 0.006),
-                            Vec3::new(box_w - 0.024, side_h, 0.012),
-                            Stuff::Chipboard,
+                            local(0.0, -t / 2.0 - box_d + 0.004),
+                            Vec3::new(box_w - 0.024, side_h, 0.008),
+                            Stuff::Hardboard,
                             body,
                         ));
                         let handle = Vec3::new(0.0, (rh / 2.0 - 0.05).max(0.0), t / 2.0);
@@ -528,6 +535,7 @@ impl Cabinet {
                             friction,
                             damping: 3.0,
                             force_n: 1.3 * friction + fit.catch_n,
+                            catch_n: fit.catch_n,
                             closes_by_itself: fit.soft_close,
                             reachable: true,
                         });
@@ -535,7 +543,7 @@ impl Cabinet {
                             name: "drawer".into(),
                             at: Vec3::new(
                                 inner_x,
-                                y0 + rh / 2.0 - t / 2.0 + bottom_y + 0.006,
+                                y0 + rh / 2.0 - t / 2.0 + bottom_y + 0.0015,
                                 front_z - t / 2.0 - box_d / 2.0,
                             ),
                             half: Vec2::new(box_w / 2.0 - 0.02, box_d / 2.0 - 0.02),
@@ -581,6 +589,7 @@ impl Cabinet {
                             friction: 0.08,
                             damping: 0.05,
                             force_n: fit.catch_n + 2.0,
+                            catch_n: fit.catch_n,
                             closes_by_itself: fit.soft_close,
                             reachable: true,
                         });
@@ -616,6 +625,7 @@ impl Cabinet {
                         friction: mass * 9.81 * fh / 2.0 * 0.3,
                         damping: 2.0,
                         force_n: mass * 9.81 / 2.0 * 0.3 + fit.catch_n,
+                        catch_n: fit.catch_n,
                         closes_by_itself: false,
                         reachable: true,
                     });
@@ -877,6 +887,7 @@ pub fn tub(size: Vec3, stuff: Stuff, color: Color, lid: bool) -> Built {
             friction: holding,
             damping: 0.5,
             force_n: 2.0 * holding / size.z,
+            catch_n: 0.0,
             closes_by_itself: false,
             reachable: true,
         });
