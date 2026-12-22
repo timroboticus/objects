@@ -46,12 +46,8 @@ fn wall_boxes(interior: &Interior, w: usize) -> Vec<(Vec3, Vec3)> {
             .holds(wall.at(s) - wall.inward() * (WALL_M / 2.0), 0.0)
     };
     let start = if reach(-WALL_M / 2.0) { -WALL_M } else { 0.0 };
-    let end = wall.length()
-        + if reach(wall.length() + WALL_M / 2.0) {
-            WALL_M
-        } else {
-            0.0
-        };
+    // The next wall closes the corner at the end.
+    let end = wall.length();
     let mut boxes = Vec::new();
     let mut push = |from: f32, to: f32, bottom: f32, top: f32| {
         if to - from > 1e-3 && top - bottom > 1e-3 {
@@ -200,7 +196,8 @@ pub fn spawn(
         let name = format!("{} {i}", f.name);
         match &f.look {
             Look::Object(o) => {
-                let pose = pose.with_translation(pose.translation + Vec3::Y * 0.001);
+                let lift = 0.001 + rug_under(interior, f);
+                let pose = pose.with_translation(pose.translation + Vec3::Y * lift);
                 let entity = spawn_object(commands, &objects.all[*o], pose, &name);
                 commands.entity(entity).insert(Listed(furniture_id(i)));
             }
@@ -212,13 +209,9 @@ pub fn spawn(
                     .map(|o| (o.part, o.by))
                     .collect();
                 let free = f.loose || (!anchored(interior, i));
-                // A free piece stands on a rug under any of its feet, not in it.
-                let pose = match free {
-                    true => {
-                        pose.with_translation(pose.translation + Vec3::Y * rug_under(interior, f))
-                    }
-                    false => pose,
-                };
+                // It stands on a rug under any of its feet, not in it.
+                let pose =
+                    pose.with_translation(pose.translation + Vec3::Y * rug_under(interior, f));
                 let catches = built
                     .moving
                     .iter()
