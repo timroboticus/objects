@@ -331,7 +331,11 @@ fn cloth_of(kind: GarmentKind) -> (ClothKind, Fabric, Color) {
 /// piece is free too. Tables, beds and benches stay put for now.
 /// The thickest rug under a piece's feet.
 fn rug_under(interior: &Interior, f: &crate::interior::Furniture) -> f32 {
-    let feet = f.feet();
+    let mut feet = f.feet();
+    // A real object stands on whatever is under its outline.
+    if feet.is_empty() {
+        feet.push(f.rect);
+    }
     let mats = interior.furniture.iter().filter_map(|m| match m.look {
         Look::Mat { thickness_m, .. } if feet.iter().any(|r| r.meets(&m.rect, 0.0)) => {
             Some(thickness_m)
