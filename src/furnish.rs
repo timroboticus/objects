@@ -2668,7 +2668,7 @@ impl<'a> Maker<'a> {
         };
         // Its whole footprint on the surface, and its middle `margin` from the edge.
         let room = (area - half.max(Vec2::splat(margin))).max(Vec2::ZERO);
-        if (area - margin).min_element() <= 0.0 {
+        if (area - margin).min_element() <= 0.0 || (half - area).max_element() > 0.0 {
             return None;
         }
         let local = middle
