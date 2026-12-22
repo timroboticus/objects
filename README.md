@@ -100,7 +100,7 @@ Everything other modules and users may rely on. If it's not listed here, it's in
 
 ```toml
 [dependencies]
-objects = { git = "https://github.com/timroboticus/objects", tag = "v0.7.0" }
+objects = { git = "https://github.com/timroboticus/objects", tag = "v0.8.0" }
 ```
 
 ## Development
