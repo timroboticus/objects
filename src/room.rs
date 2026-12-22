@@ -1,5 +1,6 @@
 use std::collections::VecDeque;
 use std::f32::consts::{PI, TAU};
+use std::sync::Arc;
 
 use bevy::prelude::*;
 use engine::light::Room;
@@ -10,6 +11,7 @@ use rand_chacha::ChaCha8Rng;
 
 use crate::interior::Interior;
 use crate::load::{Object, Objects, Place};
+use crate::variety::Variation;
 
 #[derive(Clone, Debug)]
 pub struct RoomConfig {
@@ -26,6 +28,8 @@ pub struct RoomConfig {
     /// Range of the height of the steps up to a platform against a wall. No platform if `None`.
     pub platform_m: Option<(f32, f32)>,
     pub lighting: LightingConfig,
+    /// Objects differ from room to room. The originals if `None`.
+    pub variation: Option<Variation>,
 }
 
 impl Default for RoomConfig {
@@ -41,6 +45,7 @@ impl Default for RoomConfig {
                 margin_m: 0.0,
                 ..default()
             },
+            variation: None,
         }
     }
 }
@@ -137,6 +142,8 @@ pub struct RoomLayout {
     /// [`RoomLayout::furnish`]. Its downloaded furniture and things on the floor are also in
     /// `pieces`.
     pub interior: Option<Interior>,
+    /// The varied objects that this room was made with.
+    variety: Option<Arc<Objects>>,
 }
 
 const WOOD: Color = Color::srgb(0.55, 0.4, 0.26);
@@ -203,7 +210,19 @@ impl RoomLayout {
             lighting,
             floor,
             interior: Some(interior),
+            variety: None,
         }
+    }
+
+    /// What its pieces and things are, by their index: the varied copy of `base` that it was made
+    /// with, or `base`.
+    pub fn objects<'a>(&'a self, base: &'a Objects) -> &'a Objects {
+        self.variety.as_deref().unwrap_or(base)
+    }
+
+    pub(crate) fn with_variety(mut self, variety: Option<Arc<Objects>>) -> Self {
+        self.variety = variety;
+        self
     }
 
     /// Furniture along the walls, perhaps a dining table, and things on the floor. There is
@@ -221,11 +240,13 @@ impl RoomLayout {
                 class.unwrap_or("")
             ));
         }
+        let variety = config.variation.map(|v| Arc::new(objects.varied(seed, &v)));
+        let objects = variety.as_deref().unwrap_or(objects);
         let mut rng = ChaCha8Rng::seed_from_u64(seed);
         for _ in 0..200 {
             let target = *wanted.choose(&mut rng).expect("not empty");
             if let Some(layout) = Self::attempt(&mut rng, config, objects, target) {
-                return Ok(layout);
+                return Ok(layout.with_variety(variety));
             }
         }
         Err("found no way to furnish the room: make it larger or use fewer things".into())
@@ -363,11 +384,13 @@ impl RoomLayout {
             lighting,
             floor: rng.random_range(0..objects.floors.len()),
             interior: None,
+            variety: None,
         })
     }
 
     /// Distance on the floor from a point to the nearest object of the target's class.
     pub fn distance_to_target(&self, point: Vec2, objects: &Objects) -> f32 {
+        let objects = self.objects(objects);
         let class = |p: &Piece| &objects.all[p.object].spec.class;
         let wanted = class(&self.pieces[self.target]);
         let same = self.pieces.iter().filter(|p| class(p) == wanted);
@@ -394,6 +417,7 @@ impl RoomLayout {
     /// Spawns everything but the robot. To replace a room, first despawn every `StaticGeom`,
     /// `BodyTree`, `SimBody` and `Lamp`.
     pub fn spawn(&self, commands: &mut Commands, objects: &Objects, floor: &MaterialSpec) {
+        let objects = self.objects(objects);
         if let Some(interior) = &self.interior {
             crate::show::spawn(
                 interior,
@@ -465,7 +489,7 @@ pub(crate) fn spawn_object(
     let material = MaterialSpec {
         id: object.spec.id.clone(),
         density_kg_m3: 0.0,
-        friction: 0.5,
+        friction: object.spec.friction.unwrap_or(0.5),
         restitution: 0.0,
         roughness: None,
         source: "estimate".into(),
@@ -588,6 +612,7 @@ mod tests {
                 class: class.into(),
                 mass_kg: 0.5,
                 place,
+                friction: None,
                 source: String::new(),
                 credit: String::new(),
                 license: String::new(),
@@ -600,8 +625,8 @@ mod tests {
 
     fn objects() -> Objects {
         let pixels = vec![200; (Texture::SIDE * Texture::SIDE * 4) as usize];
-        Objects {
-            all: vec![
+        Objects::new(
+            vec![
                 object("sofa", "couch", Place::Wall, Vec3::new(1.8, 0.7, 0.8)),
                 object("bed", "bed", Place::Wall, Vec3::new(2.0, 1.1, 0.9)),
                 object(
@@ -620,8 +645,8 @@ mod tests {
                 object("ball", "sports ball", Place::Floor, Vec3::splat(0.22)),
                 object("mug", "cup", Place::Floor, Vec3::splat(0.1)),
             ],
-            floors: vec![(Arc::new(Texture::new(pixels).unwrap()), 1.7)],
-        }
+            vec![(Arc::new(Texture::new(pixels).unwrap()), 1.7)],
+        )
     }
 
     #[test]

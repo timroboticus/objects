@@ -20,15 +20,23 @@ Everything other modules and users may rely on. If it's not listed here, it's in
 - `Objects::load(folder)`: reads the prepared folder (about a second; share it between worlds).
   `default_folder()` is `$ROBOTS_OBJECTS`, or else a folder in the user's cache. `classes()` lists
   the kinds.
-- `Object { spec, mesh, balance }`, with `spec.id`, `class`, `mass_kg`, `place`, `source`, `credit`,
-  `license`, and `size()`. `balance.stands(turn)` says whether it stays standing turned so (its centre
+- `Object { spec, mesh, balance }`, with `spec.id`, `class`, `mass_kg`, `place`, `friction` (0.5 if `None`),
+  `source`, `credit`, `license`, and `size()`, `density_kg_m3()`. `balance.stands(turn)` says whether it stays standing turned so (its centre
   of mass at least a tenth of its height inside what it stands on). Small solid things (under 0.2 m,
   not hollow like cups and bowls) collide as one convex piece.
 - `RoomLayout::generate(seed, &RoomConfig, &objects)`: a room with furniture along the walls, perhaps a
   dining table, things on the floor, light, and always a way from the robot's `start` to the `target`.
   `spawn` puts it in a world. `distance_to_target(point)` is the distance to the nearest one.
-- `RoomConfig { size_m, things, target, robot_radius_m, reach_m, platform_m, lighting }`. `platform_m` is a range
+- `Objects::new(all, floors)`: objects of your own.
+- `objects.varied(seed, &Variation)`: a copy in the same order, each object one of its `VARIANTS` (8) in size,
+  proportions and colour, and with density and friction drawn anew. `Variation { scale, aspect, density, friction,
+  hue }` says how much; sizes stay within the real ones of a class, furniture changes by 5 % at most. The loaded
+  objects keep the variants, so that cameras keep a bounded number of meshes: call it on them.
+- `RoomConfig { size_m, things, target, robot_radius_m, reach_m, platform_m, lighting, variation }`. `platform_m` is a range
   of step heights: four steps up to a platform against a wall, with a railing (`RoomLayout::platform`).
+- `variation: Some(Variation)` in either config makes the room of objects varied from `seed`. Pass the loaded
+  objects to `spawn`, `entries`, `distance_to_target` and `check` as before; `layout.objects(&objects)` is the
+  varied copy that a room's `Piece::object` and things index.
 - `RoomLayout::is_free(point, radius_m)`: whether a robot can stand there, on the platform too.
 - `Piece`: an object's place in a room.
 
@@ -42,7 +50,7 @@ Everything other modules and users may rely on. If it's not listed here, it's in
   "should" rules, or fails after `tries` saying why most rooms failed. `layout.interior` holds it
   all; `spawn` puts it in a world like a generated room.
 - `FurnishConfig { robot_radius_m, reach_m, reach_band_m, push_n, vacuum_m, mess, dirt_specks,
-  garments, target, lighting, tries, free_storage, wall_space }`: the robot it is for (handles and homes only count within
+  garments, target, lighting, tries, free_storage, wall_space, variation }`: the robot it is for (handles and homes only count within
   `reach_band_m` and below `push_n`), and the dirt budget in specks. `wall_space: Some(size)` keeps a stretch of
   wall `size.x` wide and the floor `size.y` deep before it free of furniture, things on the floor and the robot's
   start, such as for a bench of tools; `interior.wall_space` is that `Rect`, its back along the wall.

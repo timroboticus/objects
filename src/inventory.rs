@@ -71,6 +71,7 @@ impl RoomLayout {
     /// The furniture, things and garments of a room from a recipe, as made. Empty for rooms from
     /// [`RoomLayout::generate`].
     pub fn entries(&self, objects: &Objects) -> Vec<Entry> {
+        let objects = self.objects(objects);
         let Some(room) = &self.interior else {
             return Vec::new();
         };

@@ -95,6 +95,7 @@ impl Shapes {
                 class: class.into(),
                 mass_kg,
                 place: Place::Thing,
+                friction: None,
                 source: "made by the objects module".into(),
                 credit: "objects module".into(),
                 license: "MIT OR Apache-2.0".into(),

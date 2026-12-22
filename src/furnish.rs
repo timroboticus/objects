@@ -19,6 +19,7 @@ const DIRT_CELL_M: f32 = 0.1;
 use crate::recipe::{Area, Item, Lies, Make, Mess, Recipe, Spot};
 use crate::room::{Piece, RoomLayout};
 use crate::rules;
+use crate::variety::Variation;
 
 /// What a room made from a recipe must suit.
 #[derive(Clone, Debug)]
@@ -51,6 +52,8 @@ pub struct FurnishConfig {
     /// Width along a wall and depth into the room to keep free of furniture and of things on the
     /// floor, such as for a bench of tools and the robot before it. See `Interior::wall_space`.
     pub wall_space: Option<Vec2>,
+    /// Objects differ from room to room. The originals if `None`.
+    pub variation: Option<Variation>,
 }
 
 impl Default for FurnishConfig {
@@ -72,6 +75,7 @@ impl Default for FurnishConfig {
             tries: 600,
             free_storage: true,
             wall_space: None,
+            variation: None,
         }
     }
 }
@@ -99,6 +103,8 @@ impl RoomLayout {
         objects: &Objects,
     ) -> Result<Self, String> {
         check_objects(recipe, objects)?;
+        let variety = config.variation.map(|v| Arc::new(objects.varied(seed, &v)));
+        let objects = variety.as_deref().unwrap_or(objects);
         let mut rng = ChaCha8Rng::seed_from_u64(seed);
         let mut why: std::collections::BTreeMap<String, u32> = Default::default();
         for tries in 1..=config.tries {
@@ -117,7 +123,7 @@ impl RoomLayout {
             let must = found.iter().filter(|v| v.must).count();
             let should = found.len() - must;
             if must == 0 && should <= 2 {
-                return Ok(layout);
+                return Ok(layout.with_variety(variety));
             }
             let broken = found.iter().filter(|v| v.must || must == 0);
             for v in broken {
@@ -2871,10 +2877,12 @@ impl<'a> Maker<'a> {
     /// Whether a thing `height` high may lie on the floor there (M1, M4).
     fn floor_ok(&self, rect: &Rect, height: f32) -> bool {
         let walls = &self.room.walls;
+        // The inner corner of an L can reach into a rectangle whose corners are all on the floor.
         let on_floor = rect
             .corners()
             .iter()
-            .all(|&p| self.room.floor.holds(p, 0.0));
+            .all(|&p| self.room.floor.holds(p, 0.0))
+            && self.room.floor.corners().iter().all(|&c| !rect.contains(c));
         let points: Vec<Vec2> = rect.corners().into_iter().chain([rect.at]).collect();
         let doors = self.room.doors.iter().all(|d| {
             let frame = Wall {
@@ -3196,7 +3204,16 @@ impl<'a> Maker<'a> {
             let pose = Transform::from_xyz(at.x, y - low.y + 0.002, at.y).with_rotation(turned);
             let rect = footprint(this.objects, object, &pose);
             let tall = height.max(this.objects.all[object].size().y);
-            this.floor_ok(&rect, tall).then_some((pose, on))
+            // Wholly on its rug or off every rug, not in a rug's edge.
+            let mats = this.room.furniture.iter().enumerate().all(|(i, f)| {
+                !f.is_mat()
+                    || if rug == Some(i) {
+                        rect.corners().iter().all(|&c| f.rect.contains(c))
+                    } else {
+                        !f.rect.meets(&rect, 0.0)
+                    }
+            });
+            (mats && this.floor_ok(&rect, tall)).then_some((pose, on))
         };
         if let Some(at) = near {
             return on_floor(self, at);
@@ -4056,10 +4073,7 @@ mod tests {
                 decor.things.iter().for_each(|id| add(id, id));
             }
         }
-        Objects {
-            all,
-            floors: Vec::new(),
-        }
+        Objects::new(all, Vec::new())
     }
 
     fn summary(room: &RoomLayout) -> String {
@@ -4078,6 +4092,34 @@ mod tests {
             let make = |seed| RoomLayout::furnish(seed, &recipe, &config, &objects).unwrap();
             assert_eq!(summary(&make(7)), summary(&make(7)));
             assert_ne!(summary(&make(7)), summary(&make(8)));
+        }
+    }
+
+    #[test]
+    fn varied_rooms_keep_the_rules_and_off_is_as_before() {
+        let objects = objects();
+        let off = FurnishConfig {
+            mess: Some(2),
+            ..Default::default()
+        };
+        let on = FurnishConfig {
+            variation: Some(Variation::default()),
+            ..off.clone()
+        };
+        for name in ROOM_TYPES {
+            let recipe = Recipe::named(name).unwrap();
+            let plain = RoomLayout::furnish(4, &recipe, &off, &objects).unwrap();
+            assert!(std::ptr::eq(plain.objects(&objects), &objects));
+            for seed in 0..5 {
+                let room = RoomLayout::furnish(seed, &recipe, &on, &objects).unwrap();
+                let varied = room.objects(&objects);
+                assert!(!std::ptr::eq(varied, &objects));
+                let must: Vec<_> = rules::check(&room, &objects)
+                    .into_iter()
+                    .filter(|v| v.must)
+                    .collect();
+                assert!(must.is_empty(), "{name} {seed}: {must:?}");
+            }
         }
     }
 
@@ -4169,26 +4211,37 @@ mod tests {
     #[test]
     fn nothing_starts_inside_anything_else() {
         let objects = objects();
-        let config = FurnishConfig {
-            mess: Some(3),
-            ..Default::default()
-        };
+        for variation in [None, Some(Variation::default())] {
+            let config = FurnishConfig {
+                mess: Some(3),
+                variation,
+                ..Default::default()
+            };
+            nothing_inside(&config, &objects);
+        }
+    }
+
+    fn nothing_inside(config: &FurnishConfig, objects: &Objects) {
         for name in ROOM_TYPES {
             let recipe = Recipe::named(name).unwrap();
             for seed in 0..10 {
-                let room = RoomLayout::furnish(seed, &recipe, &config, &objects).unwrap();
+                let room = RoomLayout::furnish(seed, &recipe, config, objects).unwrap();
                 let mut app = engine::prelude::headless_app(0);
                 let floor = engine::prelude::MaterialSpec::default();
                 let world = app.world_mut();
                 let mut queue = bevy::ecs::world::CommandQueue::default();
-                room.spawn(&mut Commands::new(&mut queue, world), &objects, &floor);
+                room.spawn(&mut Commands::new(&mut queue, world), objects, &floor);
                 queue.apply(world);
                 app.finish();
                 app.cleanup();
                 app.update();
                 let mut physics = app.world_mut().resource_mut::<engine::prelude::Physics>();
                 let overlaps = physics.overlaps(0.002);
-                assert!(overlaps.is_empty(), "{name} {seed}: {overlaps:?}");
+                assert!(
+                    overlaps.is_empty(),
+                    "{name} {seed} {:?}: {overlaps:?}",
+                    config.variation
+                );
             }
         }
     }

@@ -142,6 +142,7 @@ pub fn check(layout: &RoomLayout, objects: &Objects) -> Vec<Violation> {
     let Some(room) = &layout.interior else {
         return Vec::new();
     };
+    let objects = layout.objects(objects);
     let mut found: HashMap<&'static str, Vec<String>> = HashMap::new();
     let mut add = |rule: &'static str, what: String| found.entry(rule).or_default().push(what);
     Checks::new(room, objects).run(&mut add);

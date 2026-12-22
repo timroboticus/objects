@@ -11,6 +11,7 @@ mod recipe;
 mod room;
 mod rules;
 mod show;
+mod variety;
 
 pub use built::{Built, Cabinet, Fittings, Motion, Moving, Panel, Row, Stuff};
 pub use furnish::FurnishConfig;
@@ -24,3 +25,4 @@ pub use recipe::{ROOM_TYPES, Recipe};
 pub use room::{Piece, RoomConfig, RoomLayout};
 pub use rules::{Presence, RULES, Violation, check, presence};
 pub use show::anchored;
+pub use variety::{VARIANTS, Variation};

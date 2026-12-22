@@ -1,5 +1,5 @@
 //! Rooms made from recipes, without a window: `cargo run --release --example rooms -- [type]
-//! [seed] [--mess LEVEL]` prints one; `--many N [--out DIR]` makes N of every type and writes a
+//! [seed] [--mess LEVEL] [--variety]` prints one; `--many N [--out DIR]` makes N of every type and writes a
 //! contact sheet (`rooms.png`) and the share of rooms that pass each rule (`rules.txt`).
 
 use std::collections::HashMap;
@@ -9,8 +9,8 @@ use std::time::Instant;
 use bevy::prelude::*;
 use image::{Rgb, RgbImage};
 use objects::{
-    FurnishConfig, Interior, Look, Objects, ROOM_TYPES, RULES, Recipe, RoomLayout, Support, check,
-    default_folder, presence,
+    FurnishConfig, Interior, Look, Objects, ROOM_TYPES, RULES, Recipe, RoomLayout, Support,
+    Variation, check, default_folder, presence,
 };
 
 const CELL: u32 = 240;
@@ -34,6 +34,10 @@ fn main() -> Result<(), String> {
     let config = FurnishConfig {
         mess,
         tries: tries.unwrap_or(FurnishConfig::default().tries),
+        variation: args
+            .iter()
+            .any(|a| a == "--variety")
+            .then(Variation::default),
         ..default()
     };
     if let Some(n) = flag("--many") {
@@ -63,7 +67,7 @@ fn main() -> Result<(), String> {
         start.elapsed().as_secs_f64() * 1000.0,
         interior.tries
     );
-    describe(interior, &objects);
+    describe(interior, room.objects(&objects));
     for v in check(&room, &objects) {
         println!(
             "  {} {}: {}",
@@ -182,7 +186,7 @@ fn many(n: u64, out: &PathBuf, config: &FurnishConfig, objects: &Objects) -> Res
             if k < 2 * PER_ROW {
                 let x = (k % PER_ROW) as u32 * CELL;
                 let y = (row + (k / PER_ROW) as u32) * CELL;
-                draw(&mut sheet, x, y, interior, objects);
+                draw(&mut sheet, x, y, interior, room.objects(objects));
             }
         }
         row += n.div_ceil(PER_ROW as u64).min(2) as u32;

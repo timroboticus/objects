@@ -175,7 +175,14 @@ impl Floor {
     /// Whether a circle of `radius` fits on the floor there.
     pub fn holds(&self, point: Vec2, radius: f32) -> bool {
         let inside = (self.size / 2.0 - point.abs()).min_element() >= radius;
-        inside && self.cut_rect().is_none_or(|c| c.distance(point) >= radius)
+        let off_cut = |c: Rect| {
+            if c.contains(point) {
+                -c.depth(point) >= radius
+            } else {
+                c.distance(point) >= radius
+            }
+        };
+        inside && self.cut_rect().is_none_or(off_cut)
     }
 
     pub fn area(&self) -> f32 {

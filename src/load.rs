@@ -1,9 +1,12 @@
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use bevy::prelude::*;
 use engine::prelude::*;
 use serde::Deserialize;
+
+use crate::variety::{Variant, Variation};
 
 /// What an object is. Everything but its looks, which come with [`Objects::load`].
 #[derive(Clone, Debug, Deserialize)]
@@ -14,6 +17,9 @@ pub struct Spec {
     pub class: String,
     pub mass_kg: f32,
     pub place: Place,
+    /// Against most things. 0.5 if `None`.
+    #[serde(default)]
+    pub friction: Option<f32>,
     /// Page of the original.
     pub source: String,
     pub credit: String,
@@ -75,6 +81,13 @@ impl Balance {
         Self {
             center_of_mass: sum / weight.max(1e-12),
             corners: hulls.concat(),
+        }
+    }
+
+    pub(crate) fn scaled(&self, scale: Vec3) -> Self {
+        Self {
+            center_of_mass: self.center_of_mass * scale,
+            corners: self.corners.iter().map(|&c| c * scale).collect(),
         }
     }
 
@@ -193,6 +206,14 @@ impl Top {
         Self { low, cell, heights }
     }
 
+    pub(crate) fn scaled(&self, scale: Vec3) -> Self {
+        Self {
+            low: self.low * scale.xz(),
+            cell: self.cell * scale.xz(),
+            heights: self.heights.iter().map(|h| h * scale.y).collect(),
+        }
+    }
+
     /// Highest surface over a point, or `None` where there is nothing.
     pub fn height(&self, at: Vec2) -> Option<f32> {
         let i = ((at - self.low) / self.cell).floor().as_ivec2();
@@ -220,6 +241,11 @@ impl Object {
         let (low, high) = self.mesh.bounds();
         high - low
     }
+
+    /// Of its mesh, which is right for closed meshes only.
+    pub fn density_kg_m3(&self) -> f32 {
+        self.spec.mass_kg / self.mesh.volume().max(1e-9)
+    }
 }
 
 /// Every object, with textures for floors.
@@ -228,7 +254,11 @@ pub struct Objects {
     pub all: Vec<Object>,
     /// And how much of a real floor each covers, m.
     pub floors: Vec<(Arc<Texture>, f32)>,
+    variants: Mutex<HashMap<VariantKey, Arc<Variant>>>,
 }
+
+/// Object, variant, and the bits of the scale, aspect and hue of the variation.
+type VariantKey = (usize, u8, u32, u32, bool);
 
 /// Where `go-task objects:get` puts the objects: `$ROBOTS_OBJECTS`, or else in the user's cache.
 pub fn default_folder() -> PathBuf {
@@ -297,14 +327,29 @@ impl Objects {
             .map(object)
             .collect::<Result<Vec<_>, _>>()?;
         all.extend(crate::made::things());
-        Ok(Self {
+        let floors = index
+            .floors
+            .into_iter()
+            .map(floor)
+            .collect::<Result<_, _>>()?;
+        Ok(Self::new(all, floors))
+    }
+
+    pub fn new(all: Vec<Object>, floors: Vec<(Arc<Texture>, f32)>) -> Self {
+        Self {
             all,
-            floors: index
-                .floors
-                .into_iter()
-                .map(floor)
-                .collect::<Result<_, _>>()?,
-        })
+            floors,
+            variants: Mutex::default(),
+        }
+    }
+
+    pub(crate) fn variant(&self, i: usize, k: u8, v: &Variation) -> Arc<Variant> {
+        let key = (i, k, v.scale.to_bits(), v.aspect.to_bits(), v.hue);
+        let mut variants = self.variants.lock().expect("not poisoned");
+        variants
+            .entry(key)
+            .or_insert_with(|| Arc::new(crate::variety::variant(&self.all[i], k, v)))
+            .clone()
     }
 
     /// Names that [`crate::RoomConfig::target`] can be.
