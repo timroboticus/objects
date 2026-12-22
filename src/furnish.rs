@@ -122,7 +122,12 @@ impl RoomLayout {
             let found = rules::check(&layout, objects);
             let must = found.iter().filter(|v| v.must).count();
             let should = found.len() - must;
+            let mut layout = layout;
             if must == 0 && should <= 2 {
+                if !solids_apart(&mut layout, objects) {
+                    *why.entry("solids inside each other".into()).or_default() += 1;
+                    continue;
+                }
                 return Ok(layout.with_variety(variety));
             }
             let broken = found.iter().filter(|v| v.must || must == 0);
@@ -144,6 +149,79 @@ impl RoomLayout {
             why.join(", ")
         ))
     }
+}
+
+/// Deeper than this, two solids of a room start inside each other.
+const INSIDE_M: f64 = 0.0005;
+/// Most that a thing is lifted out of what it lies on.
+const LIFT_M: f32 = 0.04;
+
+/// Whether the solids of a room start clear of each other, as the physics engine finds their
+/// collision shapes. Furnishing works with footprints and the heights of surfaces, which are only
+/// near them: a thing on a sofa's seat, a shelf or a rug may start in it. Such things are lifted
+/// out, with what lies on them; one that is still in something when lifted 4 cm, such as one in
+/// the side of a bookcase, throws the room away.
+fn solids_apart(layout: &mut RoomLayout, objects: &Objects) -> bool {
+    let mut lifted = Vec::new();
+    loop {
+        let mut world = World::new();
+        let mut queue = bevy::ecs::world::CommandQueue::default();
+        let floor = engine::prelude::MaterialSpec::default();
+        layout.spawn(&mut Commands::new(&mut queue, &world), objects, &floor);
+        queue.apply(&mut world);
+        let found = engine::prelude::start_penetrations(&mut world, INSIDE_M);
+        if found.is_empty() {
+            return true;
+        }
+        let Some(interior) = layout.interior.as_mut() else {
+            return false;
+        };
+        lifted.resize(interior.things.len(), 0.0);
+        let mut lift = vec![0.0f32; interior.things.len()];
+        for (a, b, depth) in &found {
+            let things = &interior.things;
+            let upper = match (thing_named(a), thing_named(b)) {
+                (Some(x), Some(y))
+                    if things[x].pose.translation.y < things[y].pose.translation.y =>
+                {
+                    y
+                }
+                (Some(x), _) | (None, Some(x)) => x,
+                (None, None) => return false,
+            };
+            lift[upper] = lift[upper].max(*depth as f32 + INSIDE_M as f32);
+        }
+        for t in 0..lift.len() {
+            let up: f32 = (0..lift.len())
+                .filter(|&below| on_pile_above(interior, t, below))
+                .map(|below| lift[below])
+                .sum();
+            interior.things[t].pose.translation.y += up;
+            lifted[t] += up;
+            if lifted[t] > LIFT_M {
+                return false;
+            }
+        }
+    }
+}
+
+/// Whether thing `t` is `below` or lies on it, in a pile.
+fn on_pile_above(interior: &Interior, mut t: usize, below: usize) -> bool {
+    loop {
+        if t == below {
+            return true;
+        }
+        match interior.things[t].stacked_on {
+            Some(next) => t = next,
+            None => return false,
+        }
+    }
+}
+
+/// The thing that a geom of a spawned room belongs to, by the name that `spawn` gives it.
+fn thing_named(geom: &str) -> Option<usize> {
+    let body = geom.split('/').nth(1)?;
+    body.rsplit_once(" thing ")?.1.parse().ok()
 }
 
 fn check_objects(recipe: &Recipe, objects: &Objects) -> Result<(), String> {
@@ -3834,7 +3912,7 @@ pub fn garment_size(kind: GarmentKind) -> (Vec2, f32) {
     // Masses are the engine's cloth: its cut times its fabric's weight (see `show::cloth_of`).
     match kind {
         GarmentKind::Shirt => (Vec2::new(0.30, 0.25), 0.15),
-        GarmentKind::Trousers => (Vec2::new(0.40, 0.30), 0.31),
+        GarmentKind::Trousers => (Vec2::new(0.40, 0.30), 0.45),
         GarmentKind::Sock => (Vec2::new(0.10, 0.22), 0.02),
         GarmentKind::Jacket => (Vec2::new(0.45, 0.35), 0.70),
         GarmentKind::Scarf => (Vec2::new(0.30, 0.20), 0.15),
@@ -3999,7 +4077,14 @@ fn layout(
             (0.7..1.6).contains(&p.distance(middle)) && sweep.is_none_or(|s| !s.contains(*p))
         })
         .collect();
-    let start = *near.choose(rng).or(points.choose(rng))?;
+    let mut start = *near.choose(rng).or(points.choose(rng))?;
+    // Drawn again only where it would stand in a door, so that other rooms stay as they were.
+    if !interior.clear_of_leaves(start, radius) {
+        let clear = |p: &&Vec2| interior.clear_of_leaves(**p, radius);
+        let near: Vec<&Vec2> = near.iter().filter(clear).collect();
+        let points: Vec<&Vec2> = points.iter().filter(clear).collect();
+        start = **near.choose(rng).or(points.choose(rng))?;
+    }
     let side = interior.floor.size.max_element();
     let mut light = config.lighting.clone();
     light.room_height_m = interior.ceiling_m;

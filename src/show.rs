@@ -46,8 +46,11 @@ fn wall_boxes(interior: &Interior, w: usize) -> Vec<(Vec3, Vec3)> {
             .holds(wall.at(s) - wall.inward() * (WALL_M / 2.0), 0.0)
     };
     let start = if reach(-WALL_M / 2.0) { -WALL_M } else { 0.0 };
-    // The next wall closes the corner at the end.
-    let end = wall.length();
+    // The next wall closes the corner at the end; where it turns away from the room, it is
+    // already in that corner.
+    let next = interior.walls[(w + 1) % interior.walls.len()];
+    let away = next.along().dot(-wall.inward()) > 0.5;
+    let end = wall.length() - if away { WALL_M } else { 0.0 };
     let mut boxes = Vec::new();
     let mut push = |from: f32, to: f32, bottom: f32, top: f32| {
         if to - from > 1e-3 && top - bottom > 1e-3 {

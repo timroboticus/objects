@@ -754,6 +754,27 @@ impl Interior {
         }
     }
 
+    /// Whether a circle of `radius_m` there keeps clear of the leaves of the doors that open into
+    /// the room, as they stand at the start.
+    pub fn clear_of_leaves(&self, point: Vec2, radius_m: f32) -> bool {
+        self.doors.iter().enumerate().all(|(d, door)| {
+            let (Some(leaf), Some(sweep)) = (&door.leaf, door.sweep(&self.walls)) else {
+                return true;
+            };
+            let open = self
+                .open
+                .iter()
+                .find(|o| o.furniture.is_none() && o.part == d);
+            let by = open.map_or(leaf.start_rad, |o| o.by);
+            let reach = sweep.from * by.cos() + sweep.to * by.sin();
+            // Its pivot stands off the wall by about its thickness.
+            let from = sweep.hinge + sweep.to * leaf.thickness_m;
+            let along = (point - from).dot(reach).clamp(0.0, leaf.width_m);
+            let nearest = from + reach * along;
+            nearest.distance(point) > radius_m + leaf.thickness_m
+        })
+    }
+
     /// Like [`Interior::is_free`], without things and clothes.
     pub fn clear_of_furniture(&self, point: Vec2, radius_m: f32) -> bool {
         let standing = self

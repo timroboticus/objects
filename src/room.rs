@@ -9,7 +9,7 @@ use rand::seq::{IndexedRandom, SliceRandom};
 use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 
-use crate::interior::Interior;
+use crate::interior::{Interior, Look};
 use crate::load::{Object, Objects, Place};
 use crate::variety::Variation;
 
@@ -412,6 +412,19 @@ impl RoomLayout {
             .as_ref()
             .is_none_or(|room| room.is_free(point, radius_m));
         inside && on_platform && self.pieces.iter().all(|p| p.distance(point) > radius_m)
+    }
+
+    /// Height of the top of the thickest rug or mat within `radius_m` of a point, 0 without one:
+    /// where a robot that stands there starts.
+    pub fn floor_height(&self, point: Vec2, radius_m: f32) -> f32 {
+        let Some(interior) = &self.interior else {
+            return 0.0;
+        };
+        let mats = interior.furniture.iter().filter_map(|m| match m.look {
+            Look::Mat { thickness_m, .. } if m.rect.distance(point) < radius_m => Some(thickness_m),
+            _ => None,
+        });
+        mats.fold(0.0, f32::max)
     }
 
     /// Spawns everything but the robot. To replace a room, first despawn every `StaticGeom`,
