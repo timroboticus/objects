@@ -443,10 +443,24 @@ fn mesh(file: &[u8], spec: &Spec) -> Result<(MeshAsset, Top, Balance), String> {
         let corners = indices.as_chunks::<3>().0.iter();
         triangles.extend(corners.map(|&vertices| Triangle { vertices, surface }));
     }
+    // The convex pieces reach up to 16 mm past what one sees, which stands on the floor and
+    // against walls; they would be inside them.
+    let looks_low = vertices
+        .iter()
+        .map(|v| v.position)
+        .fold(Vec3::INFINITY, Vec3::min);
+    let looks_high = vertices
+        .iter()
+        .map(|v| v.position)
+        .fold(Vec3::NEG_INFINITY, Vec3::max);
     let hulls: Vec<Vec<Vec3>> = pieces
         .primitives()
         .filter_map(|p| p.reader(buffer).read_positions())
-        .map(|corners| corners.map(Vec3::from).collect())
+        .map(|corners| {
+            corners
+                .map(|c| Vec3::from(c).clamp(looks_low, looks_high))
+                .collect()
+        })
         .collect();
     let balance = Balance::of(&hulls);
     let low = hulls
