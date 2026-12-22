@@ -645,6 +645,24 @@ mod tests {
     }
 
     #[test]
+    fn pieces_keep_their_footprint() {
+        let rect = Rect::new(Vec2::new(1.0, 0.5), PI / 2.0, Vec2::new(0.4, 0.2));
+        let piece = Piece::placed(3, rect);
+        assert_eq!(piece.rect(), rect);
+        assert_eq!(piece.distance(Vec2::new(1.1, 0.8)), 0.0);
+        assert!((piece.distance(Vec2::new(1.5, 0.5)) - 0.3).abs() < 1e-5);
+        let beside = Piece::placed(
+            4,
+            Rect {
+                at: Vec2::new(1.5, 0.5),
+                ..rect
+            },
+        );
+        assert!(piece.meets(&beside, 0.15) && !piece.meets(&beside, 0.05));
+        assert!(piece.inside(1.6) && !piece.inside(1.2));
+    }
+
+    #[test]
     fn rooms_have_space_and_a_target_out_of_reach() {
         let objects = objects();
         for seed in 0..200 {

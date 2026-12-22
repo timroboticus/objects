@@ -709,3 +709,45 @@ impl Interior {
             + self.garments.iter().filter(|g| g.mess).count()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_l_shaped_floor_is_walled_all_round() {
+        let floor = Floor {
+            size: Vec2::new(4.0, 3.0),
+            cut: Some((Vec2::new(1.0, 1.0), Vec2::new(1.5, 1.0))),
+        };
+        let walls = floor.walls();
+        assert_eq!(walls.len(), 6);
+        for (i, w) in walls.iter().enumerate() {
+            assert_eq!(w.to, walls[(i + 1) % walls.len()].from);
+            assert!(floor.holds(w.at(w.length() / 2.0) + w.inward() * 0.2, 0.1));
+        }
+        let length: f32 = walls.iter().map(Wall::length).sum();
+        assert!((length - 14.0).abs() < 1e-5);
+        assert!((floor.area() - 10.5).abs() < 1e-5);
+        assert!(!floor.holds(Vec2::new(1.6, 1.2), 0.0));
+        assert!(!floor.holds(Vec2::new(1.6, 0.4), 0.2));
+        assert!(floor.holds(Vec2::new(-1.0, 1.0), 0.2));
+    }
+
+    #[test]
+    fn a_door_sweeps_a_quarter_disc() {
+        let sweep = Sweep {
+            hinge: Vec2::ZERO,
+            from: Vec2::X,
+            to: Vec2::Y,
+            radius: 0.8,
+        };
+        assert!(sweep.contains(Vec2::new(0.5, 0.5)));
+        assert!(!sweep.contains(Vec2::new(0.6, 0.6)));
+        assert!(!sweep.contains(Vec2::new(-0.1, 0.5)));
+        let rect = |x: f32| Rect::new(Vec2::new(x, 0.3), 0.0, Vec2::splat(0.1));
+        assert!(sweep.meets(&rect(0.5)));
+        assert!(!sweep.meets(&rect(1.0)));
+        assert!(!sweep.meets(&rect(-0.3)));
+    }
+}

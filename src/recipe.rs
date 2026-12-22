@@ -359,3 +359,16 @@ impl Recipe {
             .map_err(|e| e.to_string())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_room_type_reads() {
+        for name in ROOM_TYPES {
+            assert_eq!(Recipe::named(name).unwrap().name, name);
+        }
+        assert!(Recipe::named("garage").is_err());
+    }
+}

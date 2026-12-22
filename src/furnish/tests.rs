@@ -56,6 +56,18 @@ fn summary(room: &RoomLayout) -> String {
 }
 
 #[test]
+fn a_footprint_turns_with_its_thing() {
+    let objects = objects();
+    let (low, high) = objects.all[0].mesh.bounds();
+    let pose = Transform::from_xyz(1.0, 0.0, 2.0).with_rotation(Quat::from_rotation_y(0.7));
+    let rect = footprint(&objects, 0, &pose);
+    assert!((rect.yaw - 0.7).abs() < 1e-5);
+    assert!(rect.half.abs_diff_eq((high - low).xz() / 2.0, 1e-4));
+    let middle = pose.transform_point((low + high) / 2.0).xz();
+    assert!(rect.at.abs_diff_eq(middle, 1e-4));
+}
+
+#[test]
 fn same_seed_same_room() {
     let objects = objects();
     let config = FurnishConfig {
