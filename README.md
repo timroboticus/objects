@@ -39,7 +39,8 @@ Everything other modules and users may rely on. If it's not listed here, it's in
   varied copy that a room's `Piece::object` and things index.
 - `RoomLayout::is_free(point, radius_m)`: whether a robot can stand there, on the platform too.
   `floor_height(point, radius_m)`: the top of the thickest rug within the radius, where a robot there starts.
-- `Piece`: an object's place in a room.
+- `Piece`: an object's place in a room; `Piece::placed(object, rect)`, `rect()` its footprint, `distance(point)`.
+- `Rect`: engine's `footprint::Rect` (see its README), re-exported.
 
 ### Rooms from recipes
 
