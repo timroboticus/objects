@@ -9,7 +9,7 @@ use rand::seq::{IndexedRandom, SliceRandom};
 use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 
-use crate::interior::{Interior, Look};
+use crate::interior::{Interior, Look, Rect};
 use crate::load::{Object, Objects, Place};
 use crate::variety::Variation;
 
@@ -63,13 +63,13 @@ pub struct Piece {
 }
 
 impl Piece {
-    /// A piece with the given footprint, half its width and depth.
-    pub fn placed(object: usize, at: Vec2, yaw: f32, half: Vec2) -> Self {
+    /// A piece with the given footprint.
+    pub fn placed(object: usize, rect: Rect) -> Self {
         Self {
             object,
-            at,
-            yaw,
-            half,
+            at: rect.at,
+            yaw: rect.yaw,
+            half: rect.half,
         }
     }
 
@@ -83,45 +83,27 @@ impl Piece {
         }
     }
 
+    /// The rectangle that it takes on the floor.
+    pub fn rect(&self) -> Rect {
+        Rect::new(self.at, self.yaw, self.half)
+    }
+
     /// Distance on the floor from a point to the rectangle around the object, 0 inside.
     pub fn distance(&self, point: Vec2) -> f32 {
-        let (sin, cos) = self.yaw.sin_cos();
-        let d = point - self.at;
-        let local = Vec2::new(cos * d.x - sin * d.y, sin * d.x + cos * d.y);
-        (local.abs() - self.half).max(Vec2::ZERO).length()
+        self.rect().distance(point)
     }
 
-    fn corners(&self) -> [Vec2; 4] {
-        let (sin, cos) = self.yaw.sin_cos();
-        [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map(|(x, z)| {
-            let v = self.half * Vec2::new(x, z);
-            self.at + Vec2::new(cos * v.x + sin * v.y, cos * v.y - sin * v.x)
-        })
-    }
-
-    /// Whether the rectangles of two objects come closer than `gap`, seen along the four
-    /// directions of their sides.
+    /// Whether the rectangles of two objects come closer than `gap`.
     fn meets(&self, other: &Self, gap: f32) -> bool {
-        let (a, b) = (self.corners(), other.corners());
-        [self.yaw, other.yaw].iter().all(|yaw| {
-            let (sin, cos) = yaw.sin_cos();
-            [Vec2::new(cos, -sin), Vec2::new(sin, cos)]
-                .iter()
-                .all(|&axis| {
-                    let range = |c: [Vec2; 4]| {
-                        let along = c.map(|v| v.dot(axis));
-                        let low = along.into_iter().fold(f32::INFINITY, f32::min);
-                        (low, along.into_iter().fold(f32::NEG_INFINITY, f32::max))
-                    };
-                    let ((a0, a1), (b0, b1)) = (range(a), range(b));
-                    a0 < b1 + gap && b0 < a1 + gap
-                })
-        })
+        self.rect().meets(&other.rect(), gap)
     }
 
     fn inside(&self, half_room: f32) -> bool {
         let edge = half_room - 0.01;
-        self.corners().iter().all(|c| c.abs().max_element() <= edge)
+        self.rect()
+            .corners()
+            .iter()
+            .all(|c| c.abs().max_element() <= edge)
     }
 }
 
@@ -660,6 +642,24 @@ mod tests {
             ],
             vec![(Arc::new(Texture::new(pixels).unwrap()), 1.7)],
         )
+    }
+
+    #[test]
+    fn pieces_keep_their_footprint() {
+        let rect = Rect::new(Vec2::new(1.0, 0.5), PI / 2.0, Vec2::new(0.4, 0.2));
+        let piece = Piece::placed(3, rect);
+        assert_eq!(piece.rect(), rect);
+        assert_eq!(piece.distance(Vec2::new(1.1, 0.8)), 0.0);
+        assert!((piece.distance(Vec2::new(1.5, 0.5)) - 0.3).abs() < 1e-5);
+        let beside = Piece::placed(
+            4,
+            Rect {
+                at: Vec2::new(1.5, 0.5),
+                ..rect
+            },
+        );
+        assert!(piece.meets(&beside, 0.15) && !piece.meets(&beside, 0.05));
+        assert!(piece.inside(1.6) && !piece.inside(1.2));
     }
 
     #[test]
