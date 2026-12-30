@@ -260,17 +260,27 @@ pub struct Objects {
 /// Object, variant, and the bits of the scale, aspect and hue of the variation.
 type VariantKey = (usize, u8, u32, u32, bool);
 
-/// Where `go-task objects:get` puts the objects: `$ROBOTS_OBJECTS`, or else in the user's cache.
+/// Where `go-task objects:get` puts the objects: `$ROBOTS_OBJECTS`, or else `robots/objects/<version>` in
+/// [`cache_folder`].
 pub fn default_folder() -> PathBuf {
     if let Some(folder) = std::env::var_os("ROBOTS_OBJECTS") {
         return folder.into();
     }
-    let cache = std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from);
-    let home = || PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cache");
-    cache
-        .unwrap_or_else(home)
+    cache_folder()
         .join("robots/objects")
         .join(env!("CARGO_PKG_VERSION"))
+}
+
+/// The user's cache: `$XDG_CACHE_HOME`, or else `.cache` in their home folder, on every system. That is where
+/// the Python tools of the project write (`Path.home() / ".cache"`), so both find the same files. Without a home
+/// folder it is the system's folder for temporary files, never a folder relative to where the program started.
+pub fn cache_folder() -> PathBuf {
+    let set = |name| std::env::var_os(name).filter(|v| !v.is_empty());
+    let home = || set("HOME").or_else(|| set("USERPROFILE"));
+    set("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| home().map(|h| PathBuf::from(h).join(".cache")))
+        .unwrap_or_else(std::env::temp_dir)
 }
 
 #[derive(Deserialize)]

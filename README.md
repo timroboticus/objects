@@ -18,8 +18,9 @@ of its objects. The weights are estimates.
 Everything other modules and users may rely on. If it's not listed here, it's internal.
 
 - `Objects::load(folder)`: reads the prepared folder (about a second; share it between worlds).
-  `default_folder()` is `$ROBOTS_OBJECTS`, or else a folder in the user's cache. `classes()` lists
-  the kinds.
+  `default_folder()` is `$ROBOTS_OBJECTS`, or else a folder in the user's cache. `cache_folder()` is that cache
+  (`$XDG_CACHE_HOME`, or `.cache` in the home folder, as the project's Python tools have it), for others that keep
+  files there. `classes()` lists the kinds.
 - `Object { spec, mesh, balance }`, with `spec.id`, `class`, `mass_kg`, `place`, `friction` (0.5 if `None`),
   `source`, `credit`, `license`, and `size()`, `density_kg_m3()`. `balance.stands(turn)` says whether it stays standing turned so (its centre
   of mass at least a tenth of its height inside what it stands on). Small solid things (under 0.2 m,
